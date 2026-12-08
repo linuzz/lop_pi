@@ -47,6 +47,40 @@ esconde os plugins oficiais; volte para **master** para vê-los. Detalhes e
 casos do Android: README do NavTools, seção "Instalar pelo catálogo de
 plugins" (o mesmo mecanismo).
 
+## Como usar
+
+O botão **LOP** da barra abre o painel. O botão fica marcado enquanto
+**Sobrepor GPS** está ativo.
+
+- **Partir do GPS** (3 ações): botão da barra, digite a velocidade na
+  superfície, marque **Sobrepor GPS**. Sem ponto de partida, a estimada
+  parte da última posição do GPS.
+- **Ponto na carta** (4 ações): botão da barra, **Marcar aqui**, toque na
+  carta, marque **Sobrepor GPS**.
+- **Posição digitada:** latitude e longitude (`23 05.2 S`, `23°05,2'S`,
+  `-23.0867`) e **Partir desta posição**.
+- **Proa:** com **Proa da agulha** marcada, vale a proa recebida pelo
+  OpenCPN; sem ela por mais de 5 s, vale a digitada, e o painel avisa.
+- **Corrente:** rumo e velocidade digitados; somam ao vetor do navio
+  (Miguens Vol. I, triângulo de corrente).
+- Cada valor novo começa uma pernada nova. Um valor inválido fica em
+  vermelho e o anterior continua valendo. `.` e `,` são o mesmo separador.
+
+Enquanto **Sobrepor GPS** está marcado, uma moldura amarela e o rótulo
+**GPS SOBREPOSTO** ficam em toda carta, e o OpenCPN recebe a posição
+marcada como estimada (ou manual, para um ponto parado). Para isso o
+plugin põe sua fonte no topo das prioridades de posição e velocidade do
+OpenCPN (**Opções → Conexões → Prioridades**) e grava as prioridades
+anteriores; elas voltam ao desmarcar, ao fechar o OpenCPN e, depois de
+uma queda, na partida seguinte. Ao trocar a prioridade o OpenCPN mostra
+o próprio aviso. **Sobrepor GPS** sempre começa desmarcado.
+
+Limitações desta versão: a corrente não é calculada a partir de posições
+observadas (ciclo 002); com **Sobrepor GPS** ativo, **Partir do GPS** fica
+desabilitado (o OpenCPN só entrega ao plugin a posição que ele mesmo
+envia); outro plugin que também envie RMC pelo `PushNMEABuffer` divide a
+mesma fonte `virtual`.
+
 ## Compilar e testar
 
 Linux:

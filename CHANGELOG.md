@@ -5,8 +5,19 @@ Formato [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-08
+
 ### Added
 
 - Esqueleto do plugin `lop_pi` 0.1.0 a partir do NavTools: CMake, CI com os
   quatro alvos (Win32, Ubuntu, Flatpak, Android arm64), releases, catálogo de
   plugins próprio, ícone **LOP** na barra com a marca do NavTools.
+- Navegação estimada a partir do GPS, de um ponto tocado na carta ou de
+  coordenadas digitadas, com proa (agulha ou digitada), velocidade na
+  superfície e corrente.
+- **Sobrepor GPS** opcional: o próprio navio segue o plugin só enquanto
+  marcado; a prioridade do GPS volta ao desmarcar, ao descarregar e depois
+  de uma queda.
+- Borda amarela e rótulo **GPS SOBREPOSTO** em toda carta enquanto ativo.
+- Painel com **Partir do GPS**, **Marcar aqui** e campos de proa,
+  velocidade e corrente; tradução pt_BR.
