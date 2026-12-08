@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plugin version="1">
+  <name>LOP</name>
+  <version>@LOP_PKG_VERSION@</version>
+  <release>1</release>
+  <summary>Linhas de posição e navegação estimada do próprio navio</summary>
+  <api-version>1.18</api-version>
+  <open-source>yes</open-source>
+  <author>LOP</author>
+  <source>lop_pi</source>
+  <info-url>https://github.com/linuzz/lop_pi</info-url>
+  <description>Navegação estimada do próprio navio a partir do GPS, de um ponto tocado na carta ou de coordenadas digitadas, com proa, velocidade na superfície e corrente. Sobrepor GPS é opcional e, enquanto ativo, uma borda amarela fica em volta da carta.</description>
+  <target>@LOP_TARGET@</target>
+  <target-version>@LOP_TARGET_VERSION@</target-version>
+  <target-arch>@LOP_TARGET_ARCH@</target-arch>
+  <tarball-url>@LOP_TARBALL_URL@</tarball-url>
+</plugin>

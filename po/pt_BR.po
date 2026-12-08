@@ -1,0 +1,19 @@
+# Portuguese (Brazil) translation for lop_pi.
+#
+msgid ""
+msgstr "Project-Id-Version: lop_pi 0.1.0\nReport-Msgid-Bugs-To: \nPOT-Creation-Date: 2026-12-08 00:00+0000\nPO-Revision-Date: 2026-12-08 00:00+0000\nLast-Translator: LOP\nLanguage-Team: Portuguese (Brazil)\nLanguage: pt_BR\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\nPlural-Forms: nplurals=2; plural=(n > 1);\n"
+
+msgid "LOP"
+msgstr "LOP"
+
+msgid "Lines of position and dead reckoning for own ship"
+msgstr "Linhas de posição e navegação estimada do próprio navio"
+
+msgid "Dead-reckons own ship by hand from the GPS position, a point tapped on the chart or a typed latitude and longitude, with heading (typed or from the heading sensor), speed through water and set and drift.\n\nThe real GPS stays the default. Own ship follows the plugin only while Override GPS is checked, and a yellow border stays around the chart while it is.\n\n"
+msgstr "Faz a navegação estimada do próprio navio a partir da posição do GPS, de um ponto tocado na carta ou de latitude e longitude digitadas, com a proa (digitada ou da agulha), a velocidade na superfície e a corrente (rumo e velocidade).\n\nO GPS real continua sendo o padrão. O próprio navio só segue o plugin enquanto Sobrepor GPS está marcado, e uma borda amarela fica em volta da carta enquanto isso.\n\n"
+
+msgid "Version %s. OpenCPN API 1.18. On Windows, the DLL is Win32 for official OpenCPN 5.12."
+msgstr "Versão %s. API do OpenCPN 1.18. No Windows, a DLL é Win32 para o OpenCPN oficial 5.12."
+
+msgid "Opens the dead reckoning and Override GPS panel"
+msgstr "Abre o painel da navegação estimada e de Sobrepor GPS"
