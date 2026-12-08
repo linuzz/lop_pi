@@ -183,7 +183,7 @@ int lop_pi::GetAPIVersionMajor() { return 1; }
 int lop_pi::GetAPIVersionMinor() { return 18; }
 int lop_pi::GetPlugInVersionMajor() { return 0; }
 int lop_pi::GetPlugInVersionMinor() { return 1; }
-int lop_pi::GetPlugInVersionPatch() { return 1; }
+int lop_pi::GetPlugInVersionPatch() { return 2; }
 int lop_pi::GetPlugInVersionPost() { return 0; }
 const char* lop_pi::GetPlugInVersionPre() { return ""; }
 const char* lop_pi::GetPlugInVersionBuild() { return ""; }

@@ -5,6 +5,19 @@ Formato [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-08
+
+### Changed
+
+- Resumo e descrição do plugin no catálogo em inglês, sem acentos que o
+  Plugin Manager mostrava trocados.
+
+### Fixed
+
+- O OpenCPN não fecha mais ao atualizar o plugin: o painel é apagado na
+  hora ao descarregar.
+- Android: cada dígito digitado aparece na hora.
+
 ## [0.1.1] - 2026-12-08
 
 ### Changed
