@@ -52,3 +52,4 @@ Start from GPS: toolbar button, type the speed, check **Override GPS** (3 action
 Changes authorized by Linus:
 
 - 2026-12-08, 0.2.0 (issue #3): `lop_pi::MouseEventHook` gets one guard line at the top, `if (m_lop_armed) return LopTap(event);`, so chart taps for B, R and T reach the new `LopTap`; the Set here branch is unchanged. His words: "Yes", answering "authorize the two core changes" (cycle 002, gather check).
+- 2026-12-08, 0.2.0 (issue #3): the **Set here** button's armed label "Tap the chart" becomes "Tap chart", so it is not clipped at phone width; button size unchanged. His words: "Yes", as above.

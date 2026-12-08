@@ -114,7 +114,7 @@ void HideSoftKeyboard(wxWindow* text) {
 #endif
 }
 
-// A button whose label changes (Set here / Tap the chart) keeps the width of
+// A button whose label changes (Set here / Tap chart) keeps the width of
 // the longer label. wxQt 3.1.0 does not return the label in GetLabel.
 void ReserveLabelWidth(wxButton* button, const wxString& shown, const wxString& other) {
     if (!button) {
@@ -419,7 +419,7 @@ LopPanel::LopPanel(wxWindow* parent, LopHost* host, const LopPanelValues& values
     auto* start_row = new wxBoxSizer(wxHORIZONTAL);
     m_from_gps = new wxButton(p, wxID_ANY, _("Start from GPS"));
     m_set_here = new wxButton(p, wxID_ANY, _("Set here"));
-    ReserveLabelWidth(m_set_here, _("Set here"), _("Tap the chart"));
+    ReserveLabelWidth(m_set_here, _("Set here"), _("Tap chart"));
     EqualizeWidths({m_from_gps, m_set_here});
     start_row->Add(m_from_gps, 1, wxRIGHT, gap);
     start_row->Add(m_set_here, 1);
@@ -966,7 +966,7 @@ void LopPanel::ShowState(const LopPanelState& state) {
     }
     if (m_set_here_armed != state.set_here_armed) {
         m_set_here_armed = state.set_here_armed;
-        m_set_here->SetLabel(m_set_here_armed ? _("Tap the chart") : _("Set here"));
+        m_set_here->SetLabel(m_set_here_armed ? _("Tap chart") : _("Set here"));
         changed = true;
     }
     // A new start point (GPS, chart tap or typed) shows in Lat/Lon.
