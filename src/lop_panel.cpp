@@ -871,7 +871,8 @@ void LopPanel::RebuildLopRows() {
 }
 
 // The state's values go into fields that are not being typed in.
-void LopPanel::FillLopRows() {
+bool LopPanel::FillLopRows() {
+    bool changed = false;
     const wxWindow* focus = wxWindow::FindFocus();
     for (size_t i = 0; i < m_lop_rows.size() && i < m_lop_state.lops.size(); ++i) {
         LopRow& row = m_lop_rows[i];
@@ -880,14 +881,17 @@ void LopPanel::FillLopRows() {
             row.shown_value = state.value;
             row.value->ChangeValue(state.value);
             Flag(row.value, false);
+            changed = true;
         }
         const wxString time = wxString::FromUTF8(kStopwatch) + " " + state.time;
         if (row.time != focus && row.shown_time != time) {
             row.shown_time = time;
             row.time->ChangeValue(time);
             Flag(row.time, false);
+            changed = true;
         }
     }
+    return changed;
 }
 
 void LopPanel::ApplyLopValue(size_t index) {
@@ -985,8 +989,9 @@ void LopPanel::ShowState(const LopPanelState& state) {
         }
     } else {
         m_lop_state.lops = state.lops;
-        if (!m_rebuild_pending) {
-            FillLopRows();
+        // Android shows a refilled field only after a forced redraw.
+        if (!m_rebuild_pending && FillLopRows()) {
+            changed = true;
         }
     }
     if (m_lop_buttons[3]->IsEnabled() != state.fix_to_ship_allowed) {

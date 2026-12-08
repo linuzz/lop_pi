@@ -124,7 +124,7 @@ private:
     };
     void AddLopButtons(wxWindow* parent, wxSizer* body, int gap, double ui);
     void RebuildLopRows();
-    void FillLopRows();
+    bool FillLopRows();  // true if a field changed
     void ApplyLopValue(size_t index);
     void ApplyLopTime(size_t index);
     void ApplyLopFields();
