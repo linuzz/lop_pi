@@ -102,9 +102,6 @@ msgstr "D"
 msgid "T"
 msgstr "A"
 
-msgid "Ship"
-msgstr "Navio"
-
 msgid "Bearing: tap the object on the chart, then type the bearing"
 msgstr "Marcação: toque o objeto na carta e digite a marcação"
 
@@ -113,12 +110,6 @@ msgstr "Distância: toque o objeto (ou mantenha o último) e digite a distância
 
 msgid "Transit: tap the two marks in line on the chart"
 msgstr "Alinhamento: toque as duas marcas alinhadas na carta"
-
-msgid "Own ship to the fix: DR starts from the fix"
-msgstr "Navio na posição: a estimada parte da posição"
-
-msgid "Check Override GPS to use: own ship to the fix"
-msgstr "Marque Sobrepor GPS para usar: navio na posição"
 
 msgid "marks"
 msgstr "marcas"
@@ -164,3 +155,27 @@ msgstr "Sem cruzamento"
 
 msgid "One LOP: add another for a fix"
 msgstr "Uma LDP: acrescente outra para a posição"
+
+msgid "Fix"
+msgstr "Posição"
+
+msgid "Fix: record it as a chart mark"
+msgstr "Posição: registra como marca na carta"
+
+msgid "Fix: record it as a chart mark; own ship and DR start from it"
+msgstr "Posição: registra como marca na carta; o navio e a estimada partem dela"
+
+msgid "Fix: record it as a chart mark; own ship stays on the GPS"
+msgstr "Posição: registra como marca na carta; o navio continua no GPS"
+
+msgid "Manual fix"
+msgstr "Posição manual"
+
+msgid "Manual fix (LOP):"
+msgstr "Posição manual (LDP):"
+
+msgid "B %s"
+msgstr "M %s"
+
+msgid "R %s NM"
+msgstr "D %s M"
