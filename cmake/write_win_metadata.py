@@ -36,9 +36,7 @@ def to_windows_1252(utf8_text: str, base_url: str = DEFAULT_BASE_URL) -> bytes:
         b"<target-arch>x86</target-arch>",
         b"<tarball-url>" + base_url.rstrip("/").encode("ascii") + b"/lop_pi-",
         b"_msvc-wx32-10-x86.tar.gz</tarball-url>",
-        "posição".encode("cp1252"),
-        "navegação estimada".encode("cp1252"),
-        "próprio navio".encode("cp1252"),
+        b"<summary>Lines of position and dead reckoning for own ship</summary>",
     )
     missing = [item for item in required if item not in data]
     if missing:

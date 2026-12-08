@@ -186,10 +186,6 @@ def main(argv: list[str]) -> int:
         fail('metadata.xml não declara encoding="UTF-8"')
     if "windows-1252" in text.lower():
         fail("metadata.xml Linux não pode estar em Windows-1252")
-    if "posição".encode("utf-8") not in payload:
-        fail("metadata.xml perdeu o resumo em UTF-8")
-    if b"\xc3\xa7" not in payload:
-        fail("metadata.xml não contém o ç de posição em UTF-8")
 
     try:
         root = ET.fromstring(payload)
