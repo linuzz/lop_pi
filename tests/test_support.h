@@ -33,3 +33,4 @@ inline void Near(double got, double want, double tolerance, const char* what, co
 void RunIconTests();
 void RunDrTests();
 void RunNmeaTests();
+void RunOverrideTests();

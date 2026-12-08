@@ -32,7 +32,7 @@ set(LOP_PKG_VERSION "${PROJECT_VERSION}${LOP_VERSION_SUFFIX}")
 
 find_package(Python3 COMPONENTS Interpreter REQUIRED)
 
-add_library(lop_core STATIC src/core/toolbar_icon.cpp src/core/dr.cpp src/core/nmea_out.cpp)
+add_library(lop_core STATIC src/core/toolbar_icon.cpp src/core/dr.cpp src/core/nmea_out.cpp src/core/priority_maps.cpp)
 target_include_directories(lop_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src/core")
 if(MSVC)
   target_compile_options(lop_core PRIVATE /utf-8 /W4 /EHsc)
@@ -42,7 +42,7 @@ endif()
 
 if(LOP_BUILD_TESTS)
   enable_testing()
-  add_executable(lop_tests tests/test_main.cpp tests/test_icon.cpp tests/test_dr.cpp tests/test_nmea.cpp)
+  add_executable(lop_tests tests/test_main.cpp tests/test_icon.cpp tests/test_dr.cpp tests/test_nmea.cpp tests/test_override.cpp)
   target_link_libraries(lop_tests PRIVATE lop_core)
   target_compile_definitions(lop_tests PRIVATE LOP_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
   if(MSVC)
@@ -103,7 +103,9 @@ if(LOP_BUILD_PLUGIN)
   endif()
 
   set(LOP_PLUGIN_SOURCES
-      src/lop_pi.cpp)
+      src/lop_pi.cpp
+      src/overlay_draw.cpp
+      src/priority_override.cpp)
   if(WIN32)
     list(APPEND LOP_PLUGIN_SOURCES src/lop_pi.rc)
   endif()
@@ -134,6 +136,7 @@ if(LOP_BUILD_PLUGIN)
                           GLESv2
                           EGL
                           log
+                          dl
                           z)
     target_compile_definitions(lop_pi PRIVATE
                                LOP_VERSION="${PROJECT_VERSION}"
@@ -146,7 +149,7 @@ if(LOP_BUILD_PLUGIN)
                                QT_WIDGETS_LINUX
                                QT_NO_KEYWORDS)
   else()
-    target_link_libraries(lop_pi PRIVATE lop_core ${wxWidgets_LIBRARIES} OpenGL::GL)
+    target_link_libraries(lop_pi PRIVATE lop_core ${wxWidgets_LIBRARIES} OpenGL::GL ${CMAKE_DL_LIBS})
     target_compile_definitions(lop_pi PRIVATE LOP_VERSION="${PROJECT_VERSION}")
   endif()
 

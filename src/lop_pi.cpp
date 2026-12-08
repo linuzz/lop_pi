@@ -1,14 +1,33 @@
 #include "lop_pi.h"
 
+#include "nmea_out.h"
+#include "overlay_draw.h"
 #include "toolbar_icon.h"
 
+#include <wx/display.h>
+#include <wx/fileconf.h>
 #include <wx/file.h>
 #include <wx/filename.h>
 #include <wx/image.h>
+#include <wx/settings.h>
+#include <wx/time.h>
+#include <wx/timer.h>
+#include <wx/window.h>
 
 #include "lop_i18n.h"
 
+#include <algorithm>
+#include <cmath>
 #include <string>
+
+class FeedTimer : public wxTimer {
+public:
+    explicit FeedTimer(lop_pi* owner) : m_owner(owner) {}
+    void Notify() override { m_owner->OnTick(); }
+
+private:
+    lop_pi* m_owner;
+};
 
 namespace {
 
@@ -77,6 +96,31 @@ bool ToolbarIconsReady(const ToolbarSvgSet& files) {
            wxFileName::FileExists(files.toggled);
 }
 
+#if defined(__OCPN__ANDROID__)
+constexpr bool kTouchInput = true;
+#else
+constexpr bool kTouchInput = false;
+#endif
+
+// A heading older than this is stale: the typed heading takes over.
+constexpr double kSensorStaleSeconds = 5.0;
+
+lop::ChartScheme SchemeFrom(PI_ColorScheme scheme) {
+    switch (scheme) {
+        case PI_GLOBAL_COLOR_SCHEME_DUSK:
+            return lop::ChartScheme::Dusk;
+        case PI_GLOBAL_COLOR_SCHEME_NIGHT:
+            return lop::ChartScheme::Night;
+        case PI_GLOBAL_COLOR_SCHEME_RGB:
+        case PI_GLOBAL_COLOR_SCHEME_DAY:
+        case PI_N_COLOR_SCHEMES:
+        default:
+            return lop::ChartScheme::Day;
+    }
+}
+
+constexpr const char* kConfigPath = "/PlugIns/lop_pi";
+
 #if defined(__WXMSW__)
 #define LOP_EXPORT __declspec(dllexport)
 #else
@@ -91,15 +135,33 @@ extern "C" LOP_EXPORT void destroy_pi(opencpn_plugin* plugin) { delete plugin; }
 
 lop_pi::lop_pi(void* plugin_manager) : opencpn_plugin_118(plugin_manager) { EnsureLocaleCatalog(); }
 
-lop_pi::~lop_pi() = default;
+lop_pi::~lop_pi() {
+    if (m_timer) {
+        m_timer->Stop();
+    }
+}
 
 int lop_pi::Init() {
+    // First of all: if OpenCPN died while Override GPS was on, give the
+    // owner's comm priorities back. Override always starts off.
+    m_priority.Recover(GetOCPNConfigObject());
+    m_override = false;
+    m_override_available = lop::PriorityOverride::Available();
     EnsureLocaleCatalog();
+    LoadConfig();
     m_tool_id = InstallToolbarTool();
-    return WANTS_CONFIG | INSTALLS_TOOLBAR_TOOL;
+    m_timer = std::make_unique<FeedTimer>(this);
+    m_timer->Start(1000);
+    return WANTS_CONFIG | INSTALLS_TOOLBAR_TOOL | WANTS_NMEA_EVENTS | WANTS_OVERLAY_CALLBACK |
+           WANTS_OPENGL_OVERLAY_CALLBACK;
 }
 
 bool lop_pi::DeInit() {
+    if (m_timer) {
+        m_timer->Stop();
+    }
+    SetOverride(false);
+    SaveConfig();
     if (m_tool_id >= 0) {
         RemovePlugInTool(m_tool_id);
         m_tool_id = -1;
@@ -170,6 +232,228 @@ void lop_pi::SetColorScheme(PI_ColorScheme scheme) {
             SetToolbarToolBitmapsSVG(m_tool_id, icons.normal, icons.rollover, icons.toggled);
         }
     }
+    RefreshCanvases();
+}
+
+void lop_pi::SetPositionFixEx(PlugIn_Position_Fix_Ex& pfix) {
+    const double now = NowSeconds();
+    if (std::isfinite(pfix.Hdt) && pfix.Hdt >= 0 && pfix.Hdt < 360.0) {
+        m_sensor_hdg_valid = true;
+        m_sensor_hdg = pfix.Hdt;
+        m_sensor_time = now;
+    }
+    // While Override is on this is the plugin's own position coming back:
+    // only the real GPS, before the override, may become a start point.
+    if (m_override) {
+        return;
+    }
+    if (pfix.FixTime > 0 && std::isfinite(pfix.Lat) && std::isfinite(pfix.Lon) && std::fabs(pfix.Lat) <= 90.0 &&
+        std::fabs(pfix.Lon) <= 180.0 && !(pfix.Lat == 0 && pfix.Lon == 0)) {
+        m_gps_valid = true;
+        m_gps = {pfix.Lat, pfix.Lon};
+        m_gps_time = now;
+    }
+}
+
+void lop_pi::OnTick() {
+    const double now = NowSeconds();
+    if (m_dr.started()) {
+        m_dr.Advance(now, CurrentMotion(now));
+    }
+    if (m_override) {
+        Feed(now);
+    }
+    OnStateChanged();
+}
+
+double lop_pi::NowSeconds() { return static_cast<double>(wxGetUTCTimeMillis().GetValue()) / 1000.0; }
+
+bool lop_pi::HeadingFromSensor(double now) const {
+    return m_hdg_sensor_wanted && m_sensor_hdg_valid && now - m_sensor_time <= kSensorStaleSeconds;
+}
+
+lop::Motion lop_pi::CurrentMotion(double now) const {
+    lop::Motion motion = m_typed;
+    if (HeadingFromSensor(now)) {
+        motion.hdg_deg = m_sensor_hdg;
+    }
+    return motion;
+}
+
+bool lop_pi::StartFromGps() {
+    if (!m_gps_valid) {
+        return false;
+    }
+    StartAt(m_gps, StartSource::Gps);
+    return true;
+}
+
+void lop_pi::StartAt(lop::LatLon where, StartSource source) {
+    m_dr.Start(where, NowSeconds());
+    m_start_source = source;
+    if (m_override) {
+        Feed(NowSeconds());
+    }
+    OnStateChanged();
+}
+
+bool lop_pi::SetOverride(bool on) {
+    if (on == m_override) {
+        return true;
+    }
+    if (on) {
+        if (!m_override_available || (!m_dr.started() && !StartFromGps())) {
+            return false;
+        }
+        if (!m_priority.Engage(GetOCPNConfigObject())) {
+            return false;
+        }
+        m_override = true;
+        Feed(NowSeconds());
+    } else {
+        // Stop feeding first, then give the GPS its priority back.
+        m_override = false;
+        m_priority.Release(GetOCPNConfigObject());
+    }
+    if (m_tool_id >= 0) {
+        SetToolbarItemState(m_tool_id, m_override);
+    }
+    RefreshCanvases();
+    OnStateChanged();
+    return true;
+}
+
+void lop_pi::Feed(double now) {
+    if (!m_override || !m_dr.started()) {
+        return;
+    }
+    const lop::GroundVector ground = lop::GroundTrack(CurrentMotion(now));
+    // A position set by hand that is not moving is "manual"; anything that
+    // moves by DR, or that started from the GPS, is an estimate.
+    const lop::FixKind kind = ground.sog_kn <= 0 && m_start_source != StartSource::Gps ? lop::FixKind::Manual
+                                                                                       : lop::FixKind::Estimated;
+    const lop::UtcTime utc = lop::UtcFromEpoch(now);
+    const std::string rmc = lop::BuildRmc(m_dr.position(), ground.sog_kn, ground.cog_deg, utc, kind) + "\r\n";
+    const std::string gga = lop::BuildGga(m_dr.position(), utc, kind) + "\r\n";
+    PushNMEABuffer(wxString::FromUTF8(rmc.c_str()));
+    PushNMEABuffer(wxString::FromUTF8(gga.c_str()));
+}
+
+void lop_pi::RefreshCanvases() const {
+    const int count = GetCanvasCount();
+    if (count <= 0) {
+        RequestRefresh(GetOCPNCanvasWindow());
+        return;
+    }
+    for (int i = 0; i < count; ++i) {
+        if (wxWindow* canvas = GetCanvasByIndex(i)) {
+            RequestRefresh(canvas);
+        }
+    }
+}
+
+wxString lop_pi::BorderLabel() const {
+    const bool moving = lop::GroundTrack(CurrentMotion(NowSeconds())).sog_kn > 0;
+    if (!moving && m_start_source != StartSource::Gps) {
+        return _("GPS OVERRIDDEN - MANUAL");
+    }
+    return _("GPS OVERRIDDEN - DR");
+}
+
+wxFont lop_pi::LabelFont() const {
+    wxFont font = wxSystemSettings::GetFont(wxSYS_DEFAULT_GUI_FONT);
+    font.MakeBold();
+    return font;
+}
+
+bool lop_pi::DrawBorder(wxDC* dc, PlugIn_ViewPort* viewport, int canvas_index) {
+    if (!m_override || !viewport || viewport->pix_width <= 0 || viewport->pix_height <= 0) {
+        return false;
+    }
+    const int width = viewport->pix_width;
+    const int height = viewport->pix_height;
+    double content_scale = 1.0;
+    wxWindow* canvas = canvas_index >= 0 ? GetCanvasByIndex(canvas_index) : nullptr;
+    if (canvas) {
+        content_scale = canvas->GetContentScaleFactor();
+    }
+    double px_per_mm = 96.0 / 25.4;
+    double ui_scale = 1.0;
+    if (kTouchInput) {
+        int display_w = 0;
+        int display_h = 0;
+        wxDisplaySize(&display_w, &display_h);
+        const double display_mm = PlugInGetDisplaySizeMM();
+        if (display_mm > 0 && display_w > 0) {
+            px_per_mm = static_cast<double>(std::min(display_w, display_h)) / display_mm;
+        }
+        ui_scale = px_per_mm / (96.0 / 25.4);
+    }
+    const int thickness = lop::BorderThicknessPx(width, height, kTouchInput, content_scale, px_per_mm);
+    const lop::ChartScheme scheme = SchemeFrom(m_scheme);
+    if (dc) {
+        lop::DrawOverrideDC(*dc, width, height, thickness, scheme, LabelFont(), BorderLabel(), ui_scale);
+    } else {
+        lop::DrawOverrideGL(width, height, thickness, scheme, LabelFont(), BorderLabel(), ui_scale);
+    }
+    return true;
+}
+
+bool lop_pi::RenderOverlay(wxDC& dc, PlugIn_ViewPort* viewport) { return DrawBorder(&dc, viewport, 0); }
+
+bool lop_pi::RenderGLOverlay(wxGLContext*, PlugIn_ViewPort* viewport) { return DrawBorder(nullptr, viewport, 0); }
+
+bool lop_pi::RenderOverlayMultiCanvas(wxDC& dc, PlugIn_ViewPort* viewport, int canvas_index, int priority) {
+    if (priority != OVERLAY_LEGACY && priority != -1) {
+        return false;
+    }
+    return DrawBorder(&dc, viewport, canvas_index);
+}
+
+bool lop_pi::RenderGLOverlayMultiCanvas(wxGLContext*, PlugIn_ViewPort* viewport, int canvas_index, int priority) {
+    if (priority != OVERLAY_LEGACY && priority != -1) {
+        return false;
+    }
+    return DrawBorder(nullptr, viewport, canvas_index);
+}
+
+void lop_pi::LoadConfig() {
+    wxFileConfig* config = GetOCPNConfigObject();
+    if (!config) {
+        return;
+    }
+    config->SetPath(kConfigPath);
+    double value = 0;
+    if (config->Read("TypedHeading", &value) && lop::ValidHeading(value)) {
+        m_typed.hdg_deg = value;
+    }
+    if (config->Read("Stw", &value) && lop::ValidStw(value)) {
+        m_typed.stw_kn = value;
+    }
+    if (config->Read("Set", &value) && lop::ValidHeading(value)) {
+        m_typed.set_deg = value;
+    }
+    if (config->Read("Drift", &value) && lop::ValidDrift(value)) {
+        m_typed.drift_kn = value;
+    }
+    bool sensor = true;
+    if (config->Read("HeadingFromSensor", &sensor)) {
+        m_hdg_sensor_wanted = sensor;
+    }
+}
+
+void lop_pi::SaveConfig() {
+    wxFileConfig* config = GetOCPNConfigObject();
+    if (!config) {
+        return;
+    }
+    config->SetPath(kConfigPath);
+    config->Write("TypedHeading", m_typed.hdg_deg);
+    config->Write("Stw", m_typed.stw_kn);
+    config->Write("Set", m_typed.set_deg);
+    config->Write("Drift", m_typed.drift_kn);
+    config->Write("HeadingFromSensor", m_hdg_sensor_wanted);
+    config->Flush();
 }
 
 void lop_pi::EnsureLocaleCatalog() {

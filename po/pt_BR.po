@@ -17,3 +17,9 @@ msgstr "Versão %s. API do OpenCPN 1.18. No Windows, a DLL é Win32 para o OpenC
 
 msgid "Opens the dead reckoning and Override GPS panel"
 msgstr "Abre o painel da navegação estimada e de Sobrepor GPS"
+
+msgid "GPS OVERRIDDEN - DR"
+msgstr "GPS SOBREPOSTO - ESTIMADA"
+
+msgid "GPS OVERRIDDEN - MANUAL"
+msgstr "GPS SOBREPOSTO - MANUAL"

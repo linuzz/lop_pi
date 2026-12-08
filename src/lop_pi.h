@@ -1,6 +1,15 @@
 #pragma once
 
+#include "dr.h"
 #include "ocpn_headers.h"
+#include "override_border.h"
+#include "priority_override.h"
+
+#include <memory>
+
+#include <wx/font.h>
+
+class FeedTimer;
 
 class lop_pi : public opencpn_plugin_118 {
 public:
@@ -26,12 +35,59 @@ public:
     int GetToolbarToolCount() override;
     void OnToolbarToolCallback(int id) override;
     void SetColorScheme(PI_ColorScheme scheme) override;
+    void SetPositionFixEx(PlugIn_Position_Fix_Ex& pfix) override;
+
+    bool RenderOverlay(wxDC& dc, PlugIn_ViewPort* viewport) override;
+    bool RenderGLOverlay(wxGLContext* context, PlugIn_ViewPort* viewport) override;
+    bool RenderOverlayMultiCanvas(wxDC& dc, PlugIn_ViewPort* viewport, int canvas_index, int priority) override;
+    bool RenderGLOverlayMultiCanvas(wxGLContext* context, PlugIn_ViewPort* viewport, int canvas_index,
+                                    int priority) override;
+
+    // Called once a second by the feed timer.
+    void OnTick();
+
+protected:
+    enum class StartSource { None, Gps, Chart, Typed };
+
+    // Override GPS: true when own ship now follows the plugin. Turning it on
+    // starts DR from the GPS when no start point was set; it fails (and
+    // stays off) with no position at all or when OpenCPN cannot reorder its
+    // comm priorities.
+    bool SetOverride(bool on);
+    bool StartFromGps();
+    void StartAt(lop::LatLon where, StartSource source);
+    bool HeadingFromSensor(double now) const;
+    lop::Motion CurrentMotion(double now) const;
+    static double NowSeconds();
+    void RefreshCanvases() const;
+    virtual void OnStateChanged() {}
+
+    bool m_override = false;
+    bool m_override_available = false;
+    lop::DeadReckoner m_dr;
+    StartSource m_start_source = StartSource::None;
+    lop::Motion m_typed;
+    bool m_hdg_sensor_wanted = true;
+    bool m_gps_valid = false;
+    lop::LatLon m_gps;
+    double m_gps_time = 0;
+    bool m_sensor_hdg_valid = false;
+    double m_sensor_hdg = 0;
+    double m_sensor_time = 0;
+    int m_tool_id = -1;
+    PI_ColorScheme m_scheme = PI_GLOBAL_COLOR_SCHEME_DAY;
 
 private:
     void EnsureLocaleCatalog();
     int InstallToolbarTool();
+    void LoadConfig();
+    void SaveConfig();
+    void Feed(double now);
+    bool DrawBorder(wxDC* dc, PlugIn_ViewPort* viewport, int canvas_index);
+    wxString BorderLabel() const;
+    wxFont LabelFont() const;
 
     bool m_locale_ready = false;
-    int m_tool_id = -1;
-    PI_ColorScheme m_scheme = PI_GLOBAL_COLOR_SCHEME_DAY;
+    std::unique_ptr<FeedTimer> m_timer;
+    lop::PriorityOverride m_priority;
 };
