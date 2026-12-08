@@ -213,8 +213,8 @@ def main(argv: list[str]) -> int:
     expected_url = args.base_url.rstrip("/") + "/" + archive_path.name
     if text_of(root, "tarball-url") != expected_url:
         fail("tarball-url não aponta para " + expected_url)
-    if "Linhas de posição e navegação estimada do próprio navio" not in text_of(root, "summary"):
-        fail("metadata.xml sem o resumo em português")
+    if text_of(root, "summary") != "Lines of position and dead reckoning for own ship":
+        fail("metadata.xml sem o resumo em inglês")
 
     kind = "android" if target == "android-arm64" else "linux"
     print(f"tarball {kind} ok:", archive_path.name)

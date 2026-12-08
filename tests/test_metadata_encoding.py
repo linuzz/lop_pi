@@ -58,8 +58,14 @@ def main() -> int:
             "lop_pi-1.0.18_msvc-wx32-10-x86.tar.gz",
         )
     )
-    if "posição" not in rendered:
-        raise SystemExit("o template deixou de estar em UTF-8")
+    # English summary and description in plain ASCII: no encoding can garble
+    # them (the catalog page showed "posiÃ§Ã£o" for the Portuguese text).
+    if not rendered.isascii():
+        raise SystemExit("metadata.xml.in tem texto fora do ASCII")
+    if "<summary>Lines of position and dead reckoning for own ship</summary>" not in rendered:
+        raise SystemExit("resumo do metadata não está em inglês")
+    # The Windows-1252 conversion still works for non-ASCII text.
+    rendered = rendered.replace("<summary>Lines of position and dead reckoning for own ship</summary>", "<summary>" + SUMMARY + "</summary>")
     packaged = to_windows_1252(rendered)
     # What the user saw: UTF-8 bytes interpreted as Windows-1252.
     mojibake = SUMMARY.encode("utf-8").decode("cp1252")
