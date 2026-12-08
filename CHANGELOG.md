@@ -5,14 +5,31 @@ Formato [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-08
+
+### Changed
+
+- Ícone **LOP** padrão da IMO MSC.1/Circ.1609 na barra, nas cores do
+  NavTools; o botão fica marcado enquanto o painel está aberto.
+- Proa, velocidade e corrente digitadas valem ao tocar Enter, ao sair do
+  campo ou ao fechar o teclado, não a cada tecla; o primeiro toque num campo
+  seleciona o texto.
+
+### Fixed
+
+- Painel no Android: redesenho forçado depois de cada toque, mudança e
+  rolagem, e botões ▲ ▼ de rolagem, como no NavTools; a caixa **Sobrepor
+  GPS** não fica mais desatualizada até reabrir o painel; linhas de estado
+  quebradas na largura do painel.
+- Lat e Lon mostram o ponto de partida da estimada.
+
 ## [0.1.0] - 2026-12-08
 
 ### Added
 
 - Esqueleto do plugin `lop_pi` 0.1.0 a partir do NavTools: CMake, CI com os
   quatro alvos (Win32, Ubuntu, Flatpak, Android arm64), releases, catálogo de
-  plugins próprio, ícone **LOP** padrão da IMO MSC.1/Circ.1609 na barra, nas
-  cores do NavTools, marcado enquanto o painel está aberto.
+  plugins próprio, ícone **LOP** na barra com a marca do NavTools.
 - Navegação estimada a partir do GPS, de um ponto tocado na carta ou de
   coordenadas digitadas, com proa (agulha ou digitada), velocidade na
   superfície e corrente.
@@ -22,6 +39,3 @@ Formato [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões
 - Borda amarela e rótulo **GPS SOBREPOSTO** em toda carta enquanto ativo.
 - Painel com **Partir do GPS**, **Marcar aqui** e campos de proa,
   velocidade e corrente; tradução pt_BR.
-- Painel no Android: redesenho forçado depois de cada toque, mudança e
-  rolagem, e botões ▲ ▼ de rolagem, como no NavTools; linhas de estado
-  quebradas na largura do painel.
