@@ -19,7 +19,7 @@ Cada seção abaixo é um pedido expresso do Linus, com a data, as palavras dele
 
 Pedido (2026-12-08): "I want to create plugin for OpenCPN that creates a function called LOP (line of position) to plot own ship position manually [...] It would have the same brand deck of my other plugin rullercompass and use what we learned making this plugin."
 
-Plugin `lop_pi` (API 1.18) para Windows Win32, Ubuntu, Flatpak e Android arm64, com CI, releases e catálogo próprios como o NavTools. O botão da barra tem as letras **LOP** em formas cheias, chapa `#282828` e desenho `#B4B4B4` (rollover `#FFFFFF`, toggled `#898989`/`#FFFFFF`), seguro no nanosvg. O botão fica marcado enquanto **Sobrepor GPS** está ativo.
+Plugin `lop_pi` (API 1.18) para Windows Win32, Ubuntu, Flatpak e Android arm64, com CI, releases e catálogo próprios como o NavTools. O botão da barra é o ícone padrão "Line of Position" (LOP) da IMO MSC.1/Circ.1609 (anexo, p. 19): círculo com as letras **LOP** e uma seta subindo para a direita, em formas cheias, chapa `#282828` e desenho `#B4B4B4` (rollover `#FFFFFF`, toggled `#898989`/`#FFFFFF`), seguro no nanosvg. Pedido (2026-12-08, teste do 001): "you didn't check on the standard if there is a standar Icon for this. there is." O botão fica marcado enquanto o painel LOP está aberto. Pedido (2026-12-08): "it does not show the LOP icon on the bar selected when I have the LOP dialog open".
 
 <a id="v010-estimada"></a>
 ## 0.1.0 — navegação estimada (em vigor)

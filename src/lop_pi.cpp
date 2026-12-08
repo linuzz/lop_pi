@@ -252,10 +252,10 @@ void lop_pi::ShowPanel(bool show) {
         m_set_here_armed = false;
         m_set_here_pressed = false;
     }
-    // The toolbar button shows Override, not the panel (AC9): it stays
-    // toggled while own ship follows the plugin.
+    // The toolbar button shows whether the panel is open, as in NavTools
+    // (owner, 2026-12-08). The override has its own border and label.
     if (m_tool_id >= 0) {
-        SetToolbarItemState(m_tool_id, m_override);
+        SetToolbarItemState(m_tool_id, show);
     }
 }
 
@@ -354,9 +354,6 @@ bool lop_pi::SetOverride(bool on) {
         m_override = false;
         m_override_off_time = NowSeconds();
         m_priority.Release(GetOCPNConfigObject());
-    }
-    if (m_tool_id >= 0) {
-        SetToolbarItemState(m_tool_id, m_override);
     }
     RefreshCanvases();
     OnStateChanged();

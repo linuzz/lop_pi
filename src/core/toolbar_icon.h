@@ -4,11 +4,10 @@
 
 namespace lop {
 
-// Toolbar icon in the NavTools brand: an opaque 34x34 plate under the
-// "LOP" letters, filled shapes only (nanosvg on wxWidgets 3.2 and the
-// Android build draw it the same way). Letter strokes are 2.5 units wide,
-// cap height 11.1-20.9 like the NavTools "ERBL" icon, so both match at 16 px.
-// Holes use fill-rule="evenodd".
+// Toolbar icon: the IMO MSC.1/Circ.1609 "Line of Position" (LOP) icon, a
+// circle with "LOP" and a rising arrow, in the NavTools colours on an
+// opaque 34x34 plate. Filled shapes only (nanosvg on wxWidgets 3.2 and the
+// Android build draw it the same way); holes use fill-rule="evenodd".
 extern const char kLopGlyphPath[];
 
 // Plate and glyph colours per state, as in NavTools:

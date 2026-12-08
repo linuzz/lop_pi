@@ -33,14 +33,21 @@ void RunIconTests() {
     CHECK(ReadData("toolbar.svg") == normal);
     CHECK(ReadData("toolbar_rollover.svg") == lop::LopIconSvg("#282828", "#FFFFFF"));
     CHECK(ReadData("toolbar_toggled.svg") == lop::LopIconSvg("#898989", "#FFFFFF"));
-    // The bitmap shapes match the path: stems in, counters and gaps out.
-    CHECK(lop::LopGlyphCovers(4, 15));       // L stem
-    CHECK(lop::LopGlyphCovers(8, 19.5));     // L foot
-    CHECK(!lop::LopGlyphCovers(8, 15));      // beside the L
-    CHECK(lop::LopGlyphCovers(12.5, 15));    // O left side
-    CHECK(!lop::LopGlyphCovers(15.5, 16));   // O counter
-    CHECK(lop::LopGlyphCovers(22.5, 20));    // P stem foot
-    CHECK(!lop::LopGlyphCovers(25, 14.5));   // P counter
-    CHECK(!lop::LopGlyphCovers(27, 19));     // under the P bowl
-    CHECK(!lop::LopGlyphCovers(16, 5));      // above the letters
+    // The bitmap shapes match the path (MSC.1/Circ.1609 LOP icon).
+    CHECK(lop::LopGlyphCovers(16, 1.5));     // ring, top
+    CHECK(lop::LopGlyphCovers(1.5, 16));     // ring, left
+    CHECK(!lop::LopGlyphCovers(16, 3.5));    // inside the ring, above the letters
+    CHECK(!lop::LopGlyphCovers(0.5, 0.5));   // plate corner, outside the ring
+    CHECK(lop::LopGlyphCovers(8.5, 10));     // L stem
+    CHECK(lop::LopGlyphCovers(10.5, 13.5));  // L foot
+    CHECK(!lop::LopGlyphCovers(10.5, 9));    // beside the L
+    CHECK(lop::LopGlyphCovers(13, 10));      // O left side
+    CHECK(!lop::LopGlyphCovers(15, 10));     // O counter
+    CHECK(lop::LopGlyphCovers(20, 14));      // P stem foot
+    CHECK(!lop::LopGlyphCovers(21.5, 9));    // P counter
+    CHECK(!lop::LopGlyphCovers(23, 13.5));   // under the P bowl
+    CHECK(lop::LopGlyphCovers(12, 22));      // arrow shaft
+    CHECK(lop::LopGlyphCovers(25, 18.5));    // arrow head
+    CHECK(!lop::LopGlyphCovers(12, 19));     // between letters and arrow
+    CHECK(!lop::LopGlyphCovers(16, 27));     // under the arrow
 }

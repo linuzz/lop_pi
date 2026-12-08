@@ -11,7 +11,8 @@ Formato [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões
 
 - Esqueleto do plugin `lop_pi` 0.1.0 a partir do NavTools: CMake, CI com os
   quatro alvos (Win32, Ubuntu, Flatpak, Android arm64), releases, catálogo de
-  plugins próprio, ícone **LOP** na barra com a marca do NavTools.
+  plugins próprio, ícone **LOP** padrão da IMO MSC.1/Circ.1609 na barra, nas
+  cores do NavTools, marcado enquanto o painel está aberto.
 - Navegação estimada a partir do GPS, de um ponto tocado na carta ou de
   coordenadas digitadas, com proa (agulha ou digitada), velocidade na
   superfície e corrente.
