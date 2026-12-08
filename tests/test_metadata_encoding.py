@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import pathlib
+import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -65,7 +66,7 @@ def main() -> int:
     if "<summary>Lines of position and dead reckoning for own ship</summary>" not in rendered:
         raise SystemExit("resumo do metadata não está em inglês")
     # The Windows-1252 conversion still works for non-ASCII text.
-    rendered = rendered.replace("<summary>Lines of position and dead reckoning for own ship</summary>", "<summary>" + SUMMARY + "</summary>")
+    rendered = re.sub(r"<description>.*?</description>", "<description>" + SUMMARY + "</description>", rendered)
     packaged = to_windows_1252(rendered)
     # What the user saw: UTF-8 bytes interpreted as Windows-1252.
     mojibake = SUMMARY.encode("utf-8").decode("cp1252")
