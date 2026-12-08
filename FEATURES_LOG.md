@@ -48,3 +48,7 @@ While **Override GPS** is checked, every chart has a yellow frame on all four si
 Request (2026-12-08): "It has to be user-friendly, with few clicks to get the position."
 
 Start from GPS: toolbar button, type the speed, check **Override GPS** (3 actions; with no starting point, the estimated position starts from the GPS). Point on the chart: toolbar button, **Set here**, tap the chart, check **Override GPS** (4 actions). Touch controls at least 7 mm on Android; buttons and fields of the same group the same size.
+
+Changes authorized by Linus:
+
+- 2026-12-08, 0.2.0 (issue #3): `lop_pi::MouseEventHook` gets one guard line at the top, `if (m_lop_armed) return LopTap(event);`, so chart taps for B, R and T reach the new `LopTap`; the Set here branch is unchanged. His words: "Yes", answering "authorize the two core changes" (cycle 002, gather check).

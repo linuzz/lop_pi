@@ -518,6 +518,7 @@ void lop_pi::OnDrift(double knots) {
 // "Set here": the next tap or click on the chart is the DR start point. The
 // press and the release are both taken, so the chart does not pan.
 bool lop_pi::MouseEventHook(wxMouseEvent& event) {
+    if (m_lop_armed) return LopTap(event);
     if (!m_set_here_armed) {
         return false;
     }
@@ -541,6 +542,59 @@ bool lop_pi::MouseEventHook(wxMouseEvent& event) {
     GetCanvasLLPix(&found->second, wxPoint(event.GetX(), event.GetY()), &lat, &lon);
     m_set_here_armed = false;
     StartAt({lat, lon}, StartSource::Chart);
+    return true;
+}
+
+// A chart tap while B, R or T waits for its object: the tap is the object
+// (B, R) or the next mark (T). As with Set here, the press and the release
+// are both taken so the chart does not pan. API 1.18 has no charted-object
+// query, so the tapped point is the object.
+bool lop_pi::LopTap(wxMouseEvent& event) {
+    if (m_set_here_armed || m_lops.empty()) {
+        // Set here was armed after B/R/T: it wins, through its own branch.
+        m_lop_armed = false;
+        m_lop_pressed = false;
+        OnStateChanged();
+        return MouseEventHook(event);
+    }
+    if (event.LeftDown() || event.LeftDClick()) {
+        m_lop_pressed = true;
+        return true;
+    }
+    if (!event.LeftUp() || !m_lop_pressed) {
+        return event.Dragging();
+    }
+    m_lop_pressed = false;
+    auto found = m_viewports.find(std::max(0, GetCanvasIndexUnderMouse()));
+    if (found == m_viewports.end()) {
+        found = m_viewports.begin();
+    }
+    if (found == m_viewports.end()) {
+        return true;
+    }
+    lop::LatLon at;
+    GetCanvasLLPix(&found->second, wxPoint(event.GetX(), event.GetY()), &at.lat, &at.lon);
+    lop::Lop& line = m_lops.back();
+    if (line.type == lop::LopType::Transit && m_lop_mark == 0) {
+        line.has_object = true;
+        line.object = at;
+        line.has_object2 = false;
+        m_lop_mark = 1;
+    } else if (line.type == lop::LopType::Transit) {
+        line.has_object2 = true;
+        line.object2 = at;
+        // Both marks on one point: stay armed for a second mark.
+        m_lop_armed = lop::CheckLop(line) == lop::LopStatus::SameMarks;
+    } else {
+        line.has_object = true;
+        line.object = at;
+        m_lop_armed = false;
+        m_lop_focus_row = static_cast<int>(m_lops.size()) - 1;
+        ++m_lop_focus_serial;  // the panel puts the cursor in the value field
+    }
+    UpdateFix();
+    RefreshCanvases();
+    OnStateChanged();
     return true;
 }
 

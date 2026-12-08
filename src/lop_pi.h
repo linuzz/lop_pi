@@ -129,6 +129,7 @@ private:
     void SaveConfig();
     void Feed(double now);
     bool DrawBorder(wxDC* dc, PlugIn_ViewPort* viewport, int canvas_index);
+    bool LopTap(wxMouseEvent& event);
     wxString BorderLabel() const;
     wxFont LabelFont() const;
 
