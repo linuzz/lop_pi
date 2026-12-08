@@ -154,9 +154,26 @@ void FarPlaces() {
     }
 }
 
+void Clock() {
+    int m = -1;
+    CHECK(lop::ParseClock("14:32", m) && m == 14 * 60 + 32);
+    CHECK(lop::ParseClock("9:05", m) && m == 9 * 60 + 5);
+    CHECK(lop::ParseClock("1432", m) && m == 14 * 60 + 32);
+    CHECK(lop::ParseClock(" 14.32 ", m) && m == 14 * 60 + 32);
+    CHECK(lop::ParseClock("0000", m) && m == 0);
+    CHECK(!lop::ParseClock("24:00", m));
+    CHECK(!lop::ParseClock("12:60", m));
+    CHECK(!lop::ParseClock("12:5", m));
+    CHECK(!lop::ParseClock("12", m));
+    CHECK(!lop::ParseClock("1:2:3", m));
+    CHECK(!lop::ParseClock("ab", m));
+    CHECK(!lop::ParseClock("", m));
+}
+
 }  // namespace
 
 void RunLopTests() {
+    Clock();
     SingleLops();
     Pairs();
     HandWorked();

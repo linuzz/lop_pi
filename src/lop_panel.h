@@ -3,6 +3,9 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <vector>
+
+#include <wx/bitmap.h>
 
 #include <wx/frame.h>
 #include <wx/string.h>
@@ -10,6 +13,7 @@
 
 class wxButton;
 class wxCheckBox;
+class wxFlexGridSizer;
 class wxEventFilter;
 class wxScrolledWindow;
 class wxStaticText;
@@ -31,6 +35,21 @@ public:
     virtual void OnDrift(double knots) = 0;
     virtual void OnPanelClosed() = 0;
     virtual double UiScale() const = 0;
+    // Lines of position. `type` is a LopButton (0 B, 1 R, 2 T); `index`
+    // counts the rows of LopPanelState::lops.
+    virtual void OnLopAdd(int type) = 0;
+    virtual void OnLopValue(int index, double value) = 0;
+    virtual void OnLopTime(int index, double time_s) = 0;
+    virtual void OnLopRemove(int index) = 0;
+    virtual void OnFixToShip() = 0;
+    // Button icon (a LopButton) at `px` square; may be invalid.
+    virtual wxBitmap LopIcon(int which, int px) = 0;
+};
+
+struct LopRowState {
+    int type = 0;     // 0 bearing, 1 range, 2 transit
+    wxString value;   // the applied value, or empty
+    wxString time;    // "hh:mm", local
 };
 
 struct LopPanelValues {
@@ -57,6 +76,16 @@ struct LopPanelState {
     double start_lat = 0;
     double start_lon = 0;
     unsigned start_serial = 0;
+    // LOP rows; the row widgets are rebuilt only when lop_serial changes.
+    std::vector<LopRowState> lops;
+    unsigned lop_serial = 0;
+    wxString lop_line;  // what to tap next, or the fix, or why there is none
+    bool fix_to_ship_allowed = false;
+    wxString fix_to_ship_tip;
+    // Focus this row's value field when focus_serial changes (after the
+    // object was tapped), so the navigator only types the number.
+    int focus_row = -1;
+    unsigned focus_serial = 0;
 };
 
 class LopPanel : public wxFrame {
@@ -86,6 +115,19 @@ private:
     void ScrollPage(int direction);
     void WrapStatus();
     static void Flag(wxTextCtrl* field, bool bad);
+    struct LopRow {
+        int type = 0;
+        wxTextCtrl* value = nullptr;  // none for a transit
+        wxTextCtrl* time = nullptr;   // "⏱ hh:mm"
+        wxString shown_value;  // last value put in the field from the state
+        wxString shown_time;
+    };
+    void AddLopButtons(wxWindow* parent, wxSizer* body, int gap, double ui);
+    void RebuildLopRows();
+    void FillLopRows();
+    void ApplyLopValue(size_t index);
+    void ApplyLopTime(size_t index);
+    void ApplyLopFields();
 
     LopHost* m_host = nullptr;
     bool m_allow_destroy = false;
@@ -107,6 +149,15 @@ private:
     wxStaticText* m_heading = nullptr;
     bool m_set_here_armed = false;
     unsigned m_start_serial = 0;
+    wxButton* m_lop_buttons[4] = {nullptr, nullptr, nullptr, nullptr};  // B R T, ship
+    wxFlexGridSizer* m_lop_grid = nullptr;
+    wxStaticText* m_lop_line = nullptr;
+    std::vector<LopRow> m_lop_rows;
+    LopPanelState m_lop_state;  // last LOP part of the state shown
+    unsigned m_lop_serial = 0;
+    unsigned m_focus_serial = 0;
+    bool m_rebuild_pending = false;
+    bool m_rebuilding = false;
     wxTextCtrl* m_select_on_up = nullptr;
     int m_wrap = 0;
     std::map<wxStaticText*, wxString> m_raw_text;  // labels before Wrap

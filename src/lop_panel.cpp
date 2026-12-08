@@ -2,10 +2,13 @@
 
 #include "display_scale.h"
 #include "dr.h"
+#include "lop.h"
+#include "toolbar_icon.h"
 #include "touch_input.h"
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdint>
 #include <functional>
 #include <initializer_list>
@@ -14,6 +17,7 @@
 #include <wx/button.h>
 #include <wx/checkbox.h>
 #include <wx/control.h>
+#include <wx/datetime.h>
 #include <wx/display.h>
 #include <wx/eventfilter.h>
 #include <wx/log.h>
@@ -420,6 +424,7 @@ LopPanel::LopPanel(wxWindow* parent, LopHost* host, const LopPanelValues& values
     start_row->Add(m_from_gps, 1, wxRIGHT, gap);
     start_row->Add(m_set_here, 1);
     body->Add(start_row, 0, wxALL | wxEXPAND, gap);
+    AddLopButtons(p, body, gap, ui);
 
     auto* position = new wxFlexGridSizer(2, gap, gap);
     position->AddGrowableCol(1);
@@ -471,6 +476,8 @@ LopPanel::LopPanel(wxWindow* parent, LopHost* host, const LopPanelValues& values
 
     if (TouchLayout()) {
         EnlargeForTouch(m_scroll, lop::TouchSizesFor(ui));
+        // B, R, T, Ship: one size, square (EnlargeForTouch made them tall).
+        EqualizeWidths({m_lop_buttons[0], m_lop_buttons[1], m_lop_buttons[2], m_lop_buttons[3]});
     }
     m_scroll->SetSizer(body);
     root->Add(m_scroll, 1, wxEXPAND);
@@ -532,6 +539,7 @@ LopPanel::LopPanel(wxWindow* parent, LopHost* host, const LopPanelValues& values
                     }
                     if (!visible) {
                         ApplyAllNumbers();
+                        ApplyLopFields();
                     }
                     RequestTouchRepaint(300);
                 });
@@ -665,6 +673,262 @@ void LopPanel::OnTypedPosition() {
     }
 }
 
+namespace {
+
+const char kStopwatch[] = "\xE2\x8F\xB1";  // ⏱
+
+bool ParseLopValue(int type, const wxString& text, double& value) {
+    if (!lop::ParseDecimal(Utf8Of(text), value)) {
+        return false;
+    }
+    return type == 0 ? lop::ValidBearing(value) : lop::ValidRange(value);
+}
+
+// "⏱ 14:32" or what was typed over it, as epoch seconds today (local). A
+// time more than a minute ahead of the PC clock is refused.
+bool ParseLopTime(const wxString& text, double& time_s) {
+    std::string raw = Utf8Of(text);
+    for (size_t at = raw.find(kStopwatch); at != std::string::npos; at = raw.find(kStopwatch)) {
+        raw.erase(at, sizeof(kStopwatch) - 1);
+    }
+    int minutes = 0;
+    if (!lop::ParseClock(raw, minutes)) {
+        return false;
+    }
+    const wxDateTime now = wxDateTime::Now();
+    wxDateTime at = now;
+    at.ResetTime();
+    at.SetHour(static_cast<wxDateTime::wxDateTime_t>(minutes / 60));
+    at.SetMinute(static_cast<wxDateTime::wxDateTime_t>(minutes % 60));
+    if (at.GetTicks() > now.GetTicks() + 60) {
+        return false;
+    }
+    time_s = static_cast<double>(at.GetTicks());
+    return true;
+}
+
+}  // namespace
+
+// B R T and Ship, one size, icon and a short label; the full name is in the
+// tooltip (owner: icons and short texts). Below them the LOP rows and one
+// line saying what to tap next or where the fix is.
+void LopPanel::AddLopButtons(wxWindow* parent, wxSizer* body, int gap, double ui) {
+    const wxString labels[4] = {_("B"), _("R"), _("T"), _("Ship")};
+    const wxString tips[4] = {_("Bearing: tap the object on the chart, then type the bearing"),
+                              _("Range: tap the object (or keep the last one), then type the range in NM"),
+                              _("Transit: tap the two marks in line on the chart"),
+                              _("Own ship to the fix: DR starts from the fix")};
+    const char* names[4] = {"LOP B", "LOP R", "LOP T", "Fix to ship"};
+    const int height = TouchLayout() ? lop::TouchSizesFor(ui).button : FromDIP(28);
+    auto* row = new wxBoxSizer(wxHORIZONTAL);
+    for (int i = 0; i < 4; ++i) {
+        auto* button = new wxButton(parent, wxID_ANY, labels[i]);
+        const wxBitmap icon = m_host ? m_host->LopIcon(i, height * 6 / 10) : wxBitmap();
+        if (icon.IsOk()) {
+            button->SetBitmap(icon);
+        }
+        button->SetToolTip(tips[i]);
+        button->SetName(names[i]);
+        button->SetMinSize(wxSize(-1, height));
+        m_lop_buttons[i] = button;
+        row->Add(button, 1, i < 3 ? wxRIGHT : 0, gap);
+    }
+    EqualizeWidths({m_lop_buttons[0], m_lop_buttons[1], m_lop_buttons[2], m_lop_buttons[3]});
+    m_lop_buttons[3]->Enable(false);
+    body->Add(row, 0, wxLEFT | wxRIGHT | wxEXPAND, gap);
+    m_lop_grid = new wxFlexGridSizer(4, gap / 2, gap);
+    m_lop_grid->AddGrowableCol(1);
+    body->Add(m_lop_grid, 0, wxLEFT | wxRIGHT | wxTOP | wxEXPAND, gap);
+    m_lop_line = new wxStaticText(parent, wxID_ANY, "");
+    body->Add(m_lop_line, 0, wxLEFT | wxRIGHT | wxEXPAND, gap);
+    for (int i = 0; i < 3; ++i) {
+        m_lop_buttons[i]->Bind(wxEVT_BUTTON, [this, i](wxCommandEvent&) {
+            ApplyLopFields();  // the next icon saves the current LOP
+            if (m_host) {
+                m_host->OnLopAdd(i);
+            }
+        });
+    }
+    m_lop_buttons[3]->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
+        ApplyLopFields();
+        if (m_host) {
+            m_host->OnFixToShip();
+        }
+    });
+}
+
+void LopPanel::RebuildLopRows() {
+    m_rebuild_pending = false;
+    m_rebuilding = true;  // a field losing focus as it goes must not apply
+    m_select_on_up = nullptr;
+    m_lop_grid->Clear(true);
+    m_lop_rows.clear();
+    wxWindow* p = m_scroll;
+    const double ui = TouchLayout() && m_host ? m_host->UiScale() : 1.0;
+    const wxString types[3] = {_("B"), _("R"), _("T")};
+    for (size_t i = 0; i < m_lop_state.lops.size(); ++i) {
+        const LopRowState& state = m_lop_state.lops[i];
+        LopRow row;
+        row.type = state.type;
+        auto* type = new wxStaticText(p, wxID_ANY, types[std::max(0, std::min(2, state.type))]);
+        wxFont bold = type->GetFont();
+        bold.MakeBold();
+        type->SetFont(bold);
+        m_lop_grid->Add(type, 0, wxALIGN_CENTER_VERTICAL);
+        if (state.type == 2) {
+            m_lop_grid->Add(new wxStaticText(p, wxID_ANY, _("marks")), 0, wxALIGN_CENTER_VERTICAL);
+        } else {
+            row.value = new wxTextCtrl(p, wxID_ANY, "", wxDefaultPosition, wxDefaultSize, wxTE_PROCESS_ENTER);
+            row.value->SetName(state.type == 0 ? "LOP bearing" : "LOP range");
+            row.value->SetHint(state.type == 0 ? _("bearing °") : _("range NM"));
+            PrepareNumericKeyboard(row.value);
+            m_lop_grid->Add(row.value, 1, wxEXPAND);
+        }
+        row.time = new wxTextCtrl(p, wxID_ANY, "", wxDefaultPosition, wxDefaultSize, wxTE_PROCESS_ENTER);
+        row.time->SetName("LOP time");
+        row.time->SetToolTip(_("Time of this LOP (PC clock); tap to type hh:mm"));
+        m_lop_grid->Add(row.time, 0, wxEXPAND);
+        auto* remove = new wxButton(p, wxID_ANY, wxString::FromUTF8("\xE2\x9C\x95"), wxDefaultPosition,
+                                    wxDefaultSize, wxBU_EXACTFIT);  // ✕
+        remove->SetName("LOP remove");
+        remove->SetToolTip(_("Remove this LOP"));
+        m_lop_grid->Add(remove, 0, wxALIGN_CENTER_VERTICAL);
+        m_lop_rows.push_back(row);
+
+        for (wxTextCtrl* field : {row.value, row.time}) {
+            if (!field) {
+                continue;
+            }
+            const bool is_time = field == row.time;
+            field->Bind(wxEVT_TEXT, [this, i, field, is_time](wxCommandEvent&) {
+                if (m_rebuilding || i >= m_lop_rows.size()) {
+                    return;
+                }
+                double value = 0;
+                const bool ok = is_time ? ParseLopTime(field->GetValue(), value)
+                                        : ParseLopValue(m_lop_rows[i].type, field->GetValue(), value);
+                Flag(field, !ok && !field->GetValue().empty());
+                RequestTouchRepaint();
+            });
+            field->Bind(wxEVT_TEXT_ENTER, [this, i, field, is_time](wxCommandEvent&) {
+                if (is_time) {
+                    ApplyLopTime(i);
+                } else {
+                    ApplyLopValue(i);
+                }
+                if (TouchLayout()) {
+                    CallAfter([this, field] {
+                        if (!m_rebuilding) {
+                            HideSoftKeyboard(field);
+                            RequestTouchRepaint();
+                        }
+                    });
+                }
+            });
+            field->Bind(wxEVT_KILL_FOCUS, [this, i, is_time](wxFocusEvent& event) {
+                event.Skip();
+                if (is_time) {
+                    ApplyLopTime(i);
+                } else {
+                    ApplyLopValue(i);
+                }
+            });
+            PrepareField(field);
+        }
+        remove->Bind(wxEVT_BUTTON, [this, i](wxCommandEvent&) {
+            if (m_host && !m_rebuilding) {
+                m_host->OnLopRemove(static_cast<int>(i));
+            }
+        });
+    }
+    if (TouchLayout()) {
+        const lop::TouchSizes sizes = lop::TouchSizesFor(ui);
+        EnlargeForTouch(m_scroll, sizes);
+        // Narrower than other fields so a row fits 360 dp: "235.5" and
+        // "⏱ 14:32"; ✕ square.
+        for (LopRow& row : m_lop_rows) {
+            if (row.value) {
+                row.value->SetMinSize(wxSize(lop::TouchPxInt(13.0, ui), sizes.button));
+            }
+            row.time->SetMinSize(wxSize(lop::TouchPxInt(16.0, ui), sizes.button));
+        }
+    } else {
+        for (LopRow& row : m_lop_rows) {
+            if (row.value) {
+                row.value->SetMinSize(wxSize(FromDIP(64), -1));
+            }
+            row.time->SetMinSize(wxSize(FromDIP(64), -1));
+        }
+    }
+    m_rebuilding = false;
+    FillLopRows();
+    m_scroll->Layout();
+    m_scroll->FitInside();
+    if (!TouchLayout()) {
+        KeepInsideWorkArea();
+    }
+    RequestTouchRepaint(150);
+}
+
+// The state's values go into fields that are not being typed in.
+void LopPanel::FillLopRows() {
+    const wxWindow* focus = wxWindow::FindFocus();
+    for (size_t i = 0; i < m_lop_rows.size() && i < m_lop_state.lops.size(); ++i) {
+        LopRow& row = m_lop_rows[i];
+        const LopRowState& state = m_lop_state.lops[i];
+        if (row.value && row.value != focus && row.shown_value != state.value) {
+            row.shown_value = state.value;
+            row.value->ChangeValue(state.value);
+            Flag(row.value, false);
+        }
+        const wxString time = wxString::FromUTF8(kStopwatch) + " " + state.time;
+        if (row.time != focus && row.shown_time != time) {
+            row.shown_time = time;
+            row.time->ChangeValue(time);
+            Flag(row.time, false);
+        }
+    }
+}
+
+void LopPanel::ApplyLopValue(size_t index) {
+    if (!m_host || m_rebuilding || index >= m_lop_rows.size() || !m_lop_rows[index].value) {
+        return;
+    }
+    LopRow& row = m_lop_rows[index];
+    const wxString text = row.value->GetValue();
+    double value = 0;
+    const bool ok = ParseLopValue(row.type, text, value);
+    Flag(row.value, !ok && !text.empty());
+    double shown = 0;
+    if (ok && !(ParseLopValue(row.type, row.shown_value, shown) && shown == value)) {
+        m_host->OnLopValue(static_cast<int>(index), value);
+    }
+}
+
+void LopPanel::ApplyLopTime(size_t index) {
+    if (!m_host || m_rebuilding || index >= m_lop_rows.size()) {
+        return;
+    }
+    LopRow& row = m_lop_rows[index];
+    const wxString text = row.time->GetValue();
+    if (text == row.shown_time) {
+        return;
+    }
+    double time_s = 0;
+    const bool ok = ParseLopTime(text, time_s);
+    Flag(row.time, !ok);  // a bad time is flagged; the PC time stays
+    if (ok) {
+        m_host->OnLopTime(static_cast<int>(index), time_s);
+    }
+}
+
+void LopPanel::ApplyLopFields() {
+    for (size_t i = 0; i < m_lop_rows.size(); ++i) {
+        ApplyLopValue(i);
+        ApplyLopTime(i);
+    }
+}
+
 void LopPanel::ShowState(const LopPanelState& state) {
     bool relayout = false;
     bool changed = false;
@@ -710,6 +974,48 @@ void LopPanel::ShowState(const LopPanelState& state) {
         Flag(m_lon, false);
         changed = true;
     }
+    if (state.lop_serial != m_lop_serial) {
+        m_lop_serial = state.lop_serial;
+        m_lop_state = state;
+        // Rows go and come after this event: a row's own button or field may
+        // be the one that sent it.
+        if (!m_rebuild_pending) {
+            m_rebuild_pending = true;
+            CallAfter([this] { RebuildLopRows(); });
+        }
+    } else {
+        m_lop_state.lops = state.lops;
+        if (!m_rebuild_pending) {
+            FillLopRows();
+        }
+    }
+    if (m_lop_buttons[3]->IsEnabled() != state.fix_to_ship_allowed) {
+        m_lop_buttons[3]->Enable(state.fix_to_ship_allowed);
+        changed = true;
+    }
+    if (m_lop_state.fix_to_ship_tip != state.fix_to_ship_tip) {
+        m_lop_state.fix_to_ship_tip = state.fix_to_ship_tip;
+        m_lop_buttons[3]->SetToolTip(state.fix_to_ship_tip);
+    }
+    if (state.focus_serial != m_focus_serial) {
+        m_focus_serial = state.focus_serial;
+        m_lop_state.focus_row = state.focus_row;
+        m_lop_state.focus_serial = state.focus_serial;
+        CallAfter([this] {
+            const int row = m_lop_state.focus_row;
+            if (row < 0 || static_cast<size_t>(row) >= m_lop_rows.size() || !m_lop_rows[row].value) {
+                return;
+            }
+            wxTextCtrl* field = m_lop_rows[row].value;
+            field->SetFocus();
+            field->SelectAll();
+            if (TouchLayout()) {
+                ShowSoftKeyboard(field);
+            }
+            RequestTouchRepaint(150);
+        });
+    }
+    text(m_lop_line, state.lop_line);
     text(m_hint, state.hint);
     text(m_position, state.position_line);
     text(m_source, state.source_line);

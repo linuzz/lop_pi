@@ -1,5 +1,6 @@
 #pragma once
 
+#include <string>
 #include <vector>
 
 #include "dr.h"
@@ -62,5 +63,9 @@ Fix FixFromLops(const std::vector<Lop>& lops, LatLon nearest_to);
 // on the ship's side, a full range circle, a transit through both marks and
 // `length_nm` past each. Empty if the LOP is not ready.
 std::vector<LatLon> LopTrace(const Lop& lop, double length_nm);
+
+// A LOP time typed by hand: "14:32", "14.32", "1432" or "9:05". Minutes
+// since midnight in `minutes`; hours 0-23, minutes 0-59.
+bool ParseClock(const std::string& text, int& minutes);
 
 }  // namespace lop

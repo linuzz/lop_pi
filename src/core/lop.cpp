@@ -1,6 +1,7 @@
 #include "lop.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 
 namespace lop {
@@ -288,6 +289,48 @@ std::vector<LatLon> LopTrace(const Lop& lop, double length_nm) {
         }
     }
     return out;
+}
+
+bool ParseClock(const std::string& text, int& minutes) {
+    std::string digits;
+    int separators = 0;
+    size_t separator_at = 0;
+    for (char ch : text) {
+        const unsigned char c = static_cast<unsigned char>(ch);
+        if (std::isdigit(c)) {
+            digits += ch;
+        } else if (ch == ':' || ch == '.' || ch == 'h' || ch == 'H') {
+            ++separators;
+            separator_at = digits.size();
+        } else if (!std::isspace(c)) {
+            return false;
+        }
+    }
+    if (separators > 1 || digits.empty() || digits.size() > 4) {
+        return false;
+    }
+    std::string hh;
+    std::string mm;
+    if (separators == 1) {
+        hh = digits.substr(0, separator_at);
+        mm = digits.substr(separator_at);
+        if (hh.empty() || hh.size() > 2 || mm.size() != 2) {
+            return false;
+        }
+    } else {
+        if (digits.size() < 3) {
+            return false;
+        }
+        hh = digits.substr(0, digits.size() - 2);
+        mm = digits.substr(digits.size() - 2);
+    }
+    const int h = std::stoi(hh);
+    const int m = std::stoi(mm);
+    if (h > 23 || m > 59) {
+        return false;
+    }
+    minutes = h * 60 + m;
+    return true;
 }
 
 }  // namespace lop

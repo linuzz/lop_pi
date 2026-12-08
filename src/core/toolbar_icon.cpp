@@ -35,6 +35,47 @@ std::string LopIconSvg(const char* plate, const char* glyph) {
     return svg;
 }
 
+// Each path: filled shapes that do not overlap, so evenodd only cuts rings.
+const char* LopButtonPath(LopButton which) {
+    switch (which) {
+        case LopButton::Bearing:
+            // Object (r 3.5 at 24, 8) and a 2.4-wide line from (5, 27)
+            // stopping short of it.
+            return "M20.5 8A3.5 3.5 0 1 1 27.5 8A3.5 3.5 0 1 1 20.5 8Z "
+                   "M4.15 26.15L19.55 10.75L21.25 12.45L5.85 27.85Z";
+        case LopButton::Range:
+            // Ring r 11-13 round an object (r 3) at the centre.
+            return "M3 16A13 13 0 1 1 29 16A13 13 0 1 1 3 16Z M5 16A11 11 0 1 1 27 16A11 11 0 1 1 5 16Z "
+                   "M13 16A3 3 0 1 1 19 16A3 3 0 1 1 13 16Z";
+        case LopButton::Transit:
+            // Rear mark (r 3 at 16, 6), front mark (r 3 at 16, 15), and the
+            // line the ship is on, below them.
+            return "M13 6A3 3 0 1 1 19 6A3 3 0 1 1 13 6Z M13 15A3 3 0 1 1 19 15A3 3 0 1 1 13 15Z "
+                   "M15 20H17V30H15Z";
+        case LopButton::FixToShip:
+        default:
+            // Fix mark (ring r 4.5-6.5 and a dot r 2 at 9, 16), arrow to
+            // the right.
+            return "M2.5 16A6.5 6.5 0 1 1 15.5 16A6.5 6.5 0 1 1 2.5 16Z "
+                   "M4.5 16A4.5 4.5 0 1 1 13.5 16A4.5 4.5 0 1 1 4.5 16Z "
+                   "M7 16A2 2 0 1 1 11 16A2 2 0 1 1 7 16Z "
+                   "M17 15H25V11L30.5 16L25 21V17H17Z";
+    }
+}
+
+std::string LopButtonSvg(LopButton which, const char* plate, const char* glyph) {
+    std::string svg =
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\" viewBox=\"0 0 32 32\">"
+        "<rect x=\"-1\" y=\"-1\" width=\"34\" height=\"34\" fill=\"";
+    svg += plate;
+    svg += "\"/><path fill=\"";
+    svg += glyph;
+    svg += "\" fill-rule=\"evenodd\" d=\"";
+    svg += LopButtonPath(which);
+    svg += "\"/></svg>";
+    return svg;
+}
+
 namespace {
 
 struct Box {

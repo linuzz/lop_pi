@@ -12,6 +12,7 @@
 #include <wx/image.h>
 #include <wx/settings.h>
 #include <wx/time.h>
+#include <wx/datetime.h>
 #include <wx/timer.h>
 #include <wx/window.h>
 
@@ -255,6 +256,7 @@ void lop_pi::ShowPanel(bool show) {
     if (!show) {
         m_set_here_armed = false;
         m_set_here_pressed = false;
+        ClearLops();  // LOPs live only while the panel is open
     }
     // The toolbar button shows whether the panel is open, as in NavTools
     // (owner, 2026-12-08). The override has its own border and label.
@@ -552,6 +554,158 @@ double lop_pi::UiScale() const {
     return lop::TouchScaleFromDisplayDims(width_px, height_px, PlugInGetDisplaySizeMM());
 }
 
+void lop_pi::StartAtFix(lop::LatLon where, double time_s) {
+    m_dr.Start(where, time_s);
+    m_start_source = StartSource::Fix;
+    ++m_start_serial;
+    const double now = NowSeconds();
+    m_dr.Advance(now, CurrentMotion(now));
+    if (m_override) {
+        Feed(now);
+    }
+    OnStateChanged();
+}
+
+lop::LatLon lop_pi::FixReference() const {
+    if (m_dr.started()) {
+        return m_dr.position();
+    }
+    if (m_gps_valid) {
+        return m_gps;
+    }
+    if (!m_viewports.empty()) {
+        const PlugIn_ViewPort& viewport = m_viewports.begin()->second;
+        return {viewport.clat, viewport.clon};
+    }
+    return m_lops.empty() ? lop::LatLon{} : m_lops.back().object;
+}
+
+void lop_pi::UpdateFix() { m_fix = lop::FixFromLops(m_lops, FixReference()); }
+
+void lop_pi::ClearLops() {
+    if (m_lops.empty() && !m_lop_armed) {
+        return;
+    }
+    m_lops.clear();
+    m_lop_armed = false;
+    m_lop_pressed = false;
+    m_lops_used = false;
+    ++m_lop_serial;
+    UpdateFix();
+    RefreshCanvases();
+}
+
+// B, R or T: a new LOP at the PC time, waiting for its object on the chart.
+// An earlier one still without an object is replaced. R keeps the last
+// object (bearing and range of one object, method 6) unless the chart is
+// tapped.
+void lop_pi::OnLopAdd(int type) {
+    if (type < 0 || type > 2) {
+        return;
+    }
+    if (m_lops_used) {
+        m_lops.clear();
+        m_lops_used = false;
+    }
+    if (!m_lops.empty() && !m_lops.back().has_object) {
+        m_lops.pop_back();
+    }
+    constexpr size_t kMaxLops = 8;
+    if (m_lops.size() >= kMaxLops) {
+        m_lops.erase(m_lops.begin());
+    }
+    lop::Lop line;
+    line.type = static_cast<lop::LopType>(type);
+    line.time_s = NowSeconds();
+    if (line.type == lop::LopType::Range && !m_lops.empty() && m_lops.back().has_object &&
+        m_lops.back().type != lop::LopType::Transit) {
+        line.has_object = true;
+        line.object = m_lops.back().object;
+    }
+    m_lops.push_back(line);
+    m_lop_armed = true;
+    m_lop_pressed = false;
+    m_lop_mark = 0;
+    m_set_here_armed = false;
+    m_set_here_pressed = false;
+    ++m_lop_serial;
+    if (line.has_object) {
+        m_lop_focus_row = static_cast<int>(m_lops.size()) - 1;
+        ++m_lop_focus_serial;
+    }
+    UpdateFix();
+    RefreshCanvases();
+    OnStateChanged();
+}
+
+void lop_pi::OnLopValue(int index, double value) {
+    if (index < 0 || static_cast<size_t>(index) >= m_lops.size()) {
+        return;
+    }
+    m_lops[index].has_value = true;
+    m_lops[index].value = value;
+    UpdateFix();
+    RefreshCanvases();
+    OnStateChanged();
+}
+
+void lop_pi::OnLopTime(int index, double time_s) {
+    if (index < 0 || static_cast<size_t>(index) >= m_lops.size()) {
+        return;
+    }
+    m_lops[index].time_s = time_s;
+    UpdateFix();
+    OnStateChanged();
+}
+
+void lop_pi::OnLopRemove(int index) {
+    if (index < 0 || static_cast<size_t>(index) >= m_lops.size()) {
+        return;
+    }
+    if (static_cast<size_t>(index) + 1 == m_lops.size()) {
+        m_lop_armed = false;
+        m_lop_pressed = false;
+    }
+    m_lops.erase(m_lops.begin() + index);
+    ++m_lop_serial;
+    UpdateFix();
+    RefreshCanvases();
+    OnStateChanged();
+}
+
+// ⌖→⛴: only while Override GPS is on (the plugin never turns it on); with it
+// off a fix is only drawn and listed, as a check on the GPS.
+void lop_pi::OnFixToShip() {
+    m_lop_armed = false;
+    m_lop_pressed = false;
+    UpdateFix();
+    if (!m_override || m_fix.status != lop::FixStatus::Ok) {
+        OnStateChanged();
+        return;
+    }
+    m_lops_used = true;
+    StartAtFix(m_fix.at, m_fix.time_s);
+    RefreshCanvases();
+}
+
+wxBitmap lop_pi::LopIcon(int which, int px) {
+    if (which < 0 || which > 3 || px <= 0) {
+        return wxBitmap();
+    }
+    const ToolbarPalette palette = PaletteFor(m_scheme);
+    const wxString name = wxString::Format("lop_%s_button%d_%s.svg", wxString::FromUTF8(LOP_VERSION), which,
+                                           wxString::FromUTF8(palette.infix));
+    wxFileName file(wxFileName::GetTempDir(), name);
+    wxFile output(file.GetFullPath(), wxFile::write);
+    if (!output.IsOpened()) {
+        return wxBitmap();
+    }
+    const std::string svg = lop::LopButtonSvg(static_cast<lop::LopButton>(which), palette.plate, palette.glyph);
+    output.Write(wxString::FromUTF8(svg.c_str(), svg.size()));
+    output.Close();
+    return GetBitmapFromSVGFile(file.GetFullPath(), static_cast<unsigned int>(px), static_cast<unsigned int>(px));
+}
+
 void lop_pi::OnStateChanged() {
     if (m_panel && m_panel->IsShown()) {
         m_panel->ShowState(PanelState());
@@ -587,6 +741,9 @@ LopPanelState lop_pi::PanelState() const {
             case StartSource::Chart:
                 state.source_line = wxString::Format(_("DR from chart point, %d min ago"), minutes);
                 break;
+            case StartSource::Fix:
+                state.source_line = wxString::Format(_("DR from fix, %d min ago"), minutes);
+                break;
             case StartSource::Typed:
             case StartSource::None:
             default:
@@ -605,6 +762,55 @@ LopPanelState lop_pi::PanelState() const {
     } else {
         state.heading_line = wxString::Format(_("Heading: typed %s"), hdg);
     }
+    // Lines of position.
+    state.lop_serial = m_lop_serial;
+    state.focus_row = m_lop_focus_row;
+    state.focus_serial = m_lop_focus_serial;
+    for (const lop::Lop& line : m_lops) {
+        LopRowState row;
+        row.type = static_cast<int>(line.type);
+        if (line.has_value && line.type != lop::LopType::Transit) {
+            row.value = wxString::FromCDouble(line.value, line.type == lop::LopType::Bearing ? 1 : 2);
+        }
+        row.time = wxDateTime(static_cast<time_t>(line.time_s)).Format("%H:%M");
+        state.lops.push_back(row);
+    }
+    if (m_lop_armed && !m_lops.empty()) {
+        const lop::Lop& last = m_lops.back();
+        if (last.type != lop::LopType::Transit) {
+            state.lop_line = last.has_object ? _("Tap the chart for another object, or type the value")
+                                             : _("Tap the object on the chart");
+        } else if (m_lop_mark == 0) {
+            state.lop_line = _("Tap the first mark on the chart");
+        } else if (last.has_object2) {
+            state.lop_line = _("Both marks on one point: tap the second mark again");
+        } else {
+            state.lop_line = _("Tap the second mark on the chart");
+        }
+    } else if (!m_lops.empty()) {
+        switch (m_fix.status) {
+            case lop::FixStatus::Ok: {
+                const wxString at = wxString::FromUTF8(lop::FormatLatitude(m_fix.at.lat).c_str()) + "  " +
+                                    wxString::FromUTF8(lop::FormatLongitude(m_fix.at.lon).c_str());
+                state.lop_line = wxString::Format(_("Fix %s at %s"), at,
+                                                  wxDateTime(static_cast<time_t>(m_fix.time_s)).Format("%H:%M"));
+                break;
+            }
+            case lop::FixStatus::Parallel:
+                state.lop_line = _("No crossing: lines nearly parallel");
+                break;
+            case lop::FixStatus::NoCrossing:
+                state.lop_line = _("No crossing");
+                break;
+            case lop::FixStatus::TooFewLops:
+            default:
+                state.lop_line = _("One LOP: add another for a fix");
+                break;
+        }
+    }
+    state.fix_to_ship_allowed = m_override && m_fix.status == lop::FixStatus::Ok;
+    state.fix_to_ship_tip = m_override ? _("Own ship to the fix: DR starts from the fix")
+                                       : _("Check Override GPS to use: own ship to the fix");
     return state;
 }
 

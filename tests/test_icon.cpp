@@ -29,6 +29,19 @@ void RunIconTests() {
     for (const char* banned : {"stroke", "<text", "<style", "style=", "Gradient", "filter", "mask", "clipPath", "<use"}) {
         CHECK(normal.find(banned) == std::string::npos);
     }
+    // LOP buttons: grey plate and glyph, the same nanosvg-safe rules.
+    for (lop::LopButton which : {lop::LopButton::Bearing, lop::LopButton::Range, lop::LopButton::Transit,
+                                 lop::LopButton::FixToShip}) {
+        const std::string svg = lop::LopButtonSvg(which, "#282828", "#B4B4B4");
+        CHECK(svg.find("fill=\"#282828\"") != std::string::npos);
+        CHECK(svg.find("fill=\"#B4B4B4\"") != std::string::npos);
+        CHECK(svg.find("fill-rule=\"evenodd\"") != std::string::npos);
+        CHECK(svg.find(lop::LopButtonPath(which)) != std::string::npos);
+        for (const char* banned :
+             {"stroke", "<text", "<style", "style=", "Gradient", "filter", "mask", "clipPath", "<use"}) {
+            CHECK(svg.find(banned) == std::string::npos);
+        }
+    }
     // The shipped SVGs are the same drawing as the one written at run time.
     CHECK(ReadData("toolbar.svg") == normal);
     CHECK(ReadData("toolbar_rollover.svg") == lop::LopIconSvg("#282828", "#FFFFFF"));

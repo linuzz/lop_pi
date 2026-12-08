@@ -20,4 +20,12 @@ std::string LopIconSvg(const char* plate, const char* glyph);
 // an SVG renderer.
 bool LopGlyphCovers(double x, double y);
 
+// Panel buttons for lines of position, same plate and glyph rules:
+// B (bearing: a line to an object), R (range: a circle round an object),
+// T (transit: two marks in line above the line), Ship (fix mark and an
+// arrow: own ship to the fix).
+enum class LopButton { Bearing = 0, Range = 1, Transit = 2, FixToShip = 3 };
+const char* LopButtonPath(LopButton which);
+std::string LopButtonSvg(LopButton which, const char* plate, const char* glyph);
+
 }  // namespace lop
