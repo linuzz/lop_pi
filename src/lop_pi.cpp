@@ -833,6 +833,12 @@ wxString LopSummary(const lop::Lop& line) {
 }  // namespace
 
 void lop_pi::RecordFixMark() {
+    if (m_fix_recorded && m_recorded_fix.time_s == m_fix.time_s && m_recorded_fix.at.lat == m_fix.at.lat &&
+        m_recorded_fix.at.lon == m_fix.at.lon) {
+        return;  // same fix: a second tap adds no second mark
+    }
+    m_fix_recorded = true;
+    m_recorded_fix = m_fix;
     const wxString key = "lop_fix";
     if (!m_fix_icon_added) {
         // The symbol, in the colour the fix is drawn in, registered once.

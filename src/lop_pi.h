@@ -123,6 +123,8 @@ protected:
     int m_lop_focus_row = -1;
     lop::Fix m_fix;
     bool m_fix_icon_added = false;
+    bool m_fix_recorded = false;  // the last mark, so a double tap adds one
+    lop::Fix m_recorded_fix;
     wxBitmap m_fix_icon;  // kept: OpenCPN may hold the pointer
     PI_ColorScheme m_scheme = PI_GLOBAL_COLOR_SCHEME_DAY;
 
