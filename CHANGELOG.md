@@ -1,0 +1,54 @@
+# Changelog
+
+Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions:
+[SemVer](https://semver.org/).
+
+## [Unreleased]
+
+## [0.1.2] - 2026-12-08
+
+### Changed
+
+- Plugin summary and description in the catalog are in English, without
+  accents that Plugin Manager showed garbled.
+
+### Fixed
+
+- OpenCPN no longer closes when the plugin is updated: the panel is
+  destroyed immediately on unload.
+- Android: each typed digit shows up right away.
+
+## [0.1.1] - 2026-12-08
+
+### Changed
+
+- Standard **LOP** icon from IMO MSC.1/Circ.1609 on the toolbar, in the
+  NavTools colours; the button stays checked while the panel is open.
+- Typed heading, speed and set and drift apply on Enter, on leaving the
+  field or on closing the keyboard, not on every keystroke; the first tap on
+  a field selects the text.
+
+### Fixed
+
+- Panel on Android: forced redraw after every tap, change and scroll, and
+  ▲ ▼ scroll buttons, as in NavTools; the **Override GPS** box is no longer
+  stale until the panel is reopened; status lines wrapped to the panel
+  width.
+- Lat and Lon show the starting point of the estimated position.
+
+## [0.1.0] - 2026-12-08
+
+### Added
+
+- Skeleton of the `lop_pi` 0.1.0 plugin from NavTools: CMake, CI with the
+  four targets (Win32, Ubuntu, Flatpak, Android arm64), releases, own plugin
+  catalog, **LOP** toolbar icon with the NavTools brand.
+- Dead reckoning from the GPS, from a point tapped on the chart or from typed
+  coordinates, with heading (sensor or typed), speed through water and set
+  and drift.
+- Optional **Override GPS**: the own ship follows the plugin only while
+  checked; the GPS priority comes back on uncheck, on unload and after a
+  crash.
+- Yellow border and **GPS OVERRIDDEN** label on every chart while active.
+- Panel with **Start from GPS**, **Set here** and heading, speed and set and
+  drift fields; pt_BR translation.

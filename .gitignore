@@ -1,0 +1,11 @@
+build/
+build-*/
+cmake-build-*/
+CMakeCache.txt
+CMakeFiles/
+Testing/
+*.user
+.vs/
+.cache/
+__pycache__/
+*.pyc

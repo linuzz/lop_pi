@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plugin version="1">
+  <name>LOP</name>
+  <version>@LOP_PKG_VERSION@</version>
+  <release>1</release>
+  <summary>Lines of position and dead reckoning for own ship</summary>
+  <api-version>1.18</api-version>
+  <open-source>yes</open-source>
+  <author>LOP</author>
+  <source>lop_pi</source>
+  <info-url>https://github.com/linuzz/lop_pi</info-url>
+  <description>Dead-reckons own ship by hand from the GPS position, a point tapped on the chart or a typed latitude and longitude, with heading (typed or from the heading sensor), speed through water and set and drift. The real GPS stays the default; own ship follows the plugin only while Override GPS is checked, and a yellow border stays around the chart while it is.</description>
+  <target>@LOP_TARGET@</target>
+  <target-version>@LOP_TARGET_VERSION@</target-version>
+  <target-arch>@LOP_TARGET_ARCH@</target-arch>
+  <tarball-url>@LOP_TARBALL_URL@</tarball-url>
+</plugin>

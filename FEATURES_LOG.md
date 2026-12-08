@@ -1,0 +1,50 @@
+# Log of the features Linus asked for
+
+## Rule
+
+No feature listed in this log may be modified or removed unless the user (Linus) expressly asks to modify or withdraw it.
+
+Every new feature he expressly asks for must be added to this log in the same pull request. The same applies when he expressly asks to change or withdraw a feature already listed: the log is updated in that same pull request. The old entry stays in the history, marked as superseded, and the new request takes effect.
+
+An express request is what Linus wrote: a feature, a change of behavior or a removal. Accepting a pull request, letting an agent decide a detail, or fixing a build defect does not authorize changing what is described here.
+
+Fixing a defect that keeps a listed feature from working as this log describes is not a modification of the feature. Changing the described behavior is a modification and requires an express request.
+
+## How to read
+
+Each section below is an express request from Linus, with the date, his words and where the feature lives. The state of each item is **in force** or **superseded**. [`FEATURES_MAP.md`](FEATURES_MAP.md) lists only what remains in force.
+
+<a id="v010-plugin"></a>
+## 0.1.0 — LOP plugin (in force)
+
+Request (2026-12-08): "I want to create plugin for OpenCPN that creates a function called LOP (line of position) to plot own ship position manually [...] It would have the same brand deck of my other plugin rullercompass and use what we learned making this plugin."
+
+`lop_pi` plugin (API 1.18) for Windows Win32, Ubuntu, Flatpak and Android arm64, with its own CI, releases and catalog like NavTools. The toolbar button is the standard "Line of Position" (LOP) icon from IMO MSC.1/Circ.1609 (annex, p. 19): a circle with the letters **LOP** and an arrow rising to the right, in filled shapes, plate `#282828` and drawing `#B4B4B4` (rollover `#FFFFFF`, toggled `#898989`/`#FFFFFF`), safe in nanosvg. Request (2026-12-08, 001 test): "you didn't check on the standard if there is a standar Icon for this. there is." The button stays checked while the LOP panel is open. Request (2026-12-08): "it does not show the LOP icon on the bar selected when I have the LOP dialog open".
+
+<a id="v010-estimada"></a>
+## 0.1.0 — dead reckoning (in force)
+
+Request (2026-12-08): "It would change the own ship position based on the last plotted position and estimate based on the current speed and drift (calculated by last position records or by manual input of STW, and manual or automatic input of HDG)."
+
+The estimated position starts from a point: the GPS position, a point tapped on the chart or typed latitude and longitude. Every second the position advances by the ground vector = water vector (heading, speed through water) + current vector (set and drift), Miguens Vol. I pp. 155–159, in rhumb-line sailing (Mercator). Heading from the sensor when checked and received at most 5 s ago; otherwise, the typed one. Each new value starts a new leg from the position at that moment. A typed value applies on Enter (✓ on the Android keyboard), on leaving the field or on closing the keyboard, not on every keystroke: in the 001 test, "270" passed through "2" and the ship jumped. Tapping a field selects the text, so that what is typed replaces the value. An invalid value is flagged and the last valid one applies. The Lat and Lon fields show the starting point of the estimated position at every new start. Set and drift calculated from observed positions is left for cycle 002.
+
+<a id="v010-sobrepor"></a>
+## 0.1.0 — Override GPS (in force)
+
+Request (2026-12-08): "it will use the real GPS position as a default, but this plugin can override GPS position if this checked this option."
+
+The real GPS is the default; **Override GPS** always starts unchecked. When checked, the plugin sends RMC and GGA at 1 Hz through `PushNMEABuffer` and puts the source `virtual:0;GPRMC` (and `GPGGA`) at the top of OpenCPN's position and speed priority maps (`UpdateAndApplyPriorityMaps`, looked up at run time). The owner's maps are saved beforehand, in the plugin's configuration, and come back on uncheck, on plugin unload and, after a crash, at the next start. Without that function in OpenCPN, or without any position, the box is disabled with a hint. The sent position is marked as estimated (RMC mode `E`, GGA quality 6) or, when it is a hand-placed, stationary point, manual (`M`, 7).
+
+<a id="v010-borda"></a>
+## 0.1.0 — yellow border (in force)
+
+Request (2026-12-08): "if the position is overridden by this plugin, it should be obvious to the user" (owner's example: yellow borders on the screen), on desktop and Android, disappearing as soon as the option is unchecked.
+
+While **Override GPS** is checked, every chart has a yellow frame on all four sides (6 DIP on desktop, 1.5 mm on Android) and the label **GPS OVERRIDDEN - DR** (or **- MANUAL**) at the top, in the DC, OpenGL and OpenGL ES paths. Yellow by day, darker yellow at dusk and at night. Unchecking redraws the charts without the frame.
+
+<a id="v010-cliques"></a>
+## 0.1.0 — few clicks (in force)
+
+Request (2026-12-08): "It has to be user-friendly, with few clicks to get the position."
+
+Start from GPS: toolbar button, type the speed, check **Override GPS** (3 actions; with no starting point, the estimated position starts from the GPS). Point on the chart: toolbar button, **Set here**, tap the chart, check **Override GPS** (4 actions). Touch controls at least 7 mm on Android; buttons and fields of the same group the same size.
