@@ -66,6 +66,27 @@ The **LOP** toolbar button opens the panel. The button stays checked while
 - Each new value starts a new leg. An invalid value turns red and the
   previous one stays in force. `.` and `,` are the same separator.
 
+### Fixes from lines of position
+
+- **B** (bearing): tap **B**, tap the object on the chart, type the true
+  bearing from the ship to it.
+- **R** (range): tap **R**, then the object (or keep the last one), type the
+  range in NM.
+- **T** (transit): tap **T**, then the two marks seen in line.
+- Tapping the next button saves the LOP being typed. A fix appears where
+  the last two LOPs cross; of two crossings, the one nearest the DR position
+  (else the GPS) is taken. The line under the buttons says what to tap
+  next, where the fix is, or why there is none.
+- Each LOP row shows its time, `⏱ hh:mm` from the PC clock; tap it and type
+  `hh:mm` to change it. **✕** removes the LOP.
+- **Ship** (with **Override GPS** checked): own ship goes to the fix and DR
+  runs on from it. With **Override GPS** off, the fix is only drawn and
+  listed, as a check on the GPS.
+- Actions with **Override GPS** checked (digits not counted): two bearings
+  6 (toolbar, **B**, object, **B**, object, **Ship**); bearing and range of
+  one object 5 (toolbar, **B**, object, **R**, **Ship**).
+- LOPs are cleared when the panel closes.
+
 While **Override GPS** is checked, a yellow frame and the label
 **GPS OVERRIDDEN** stay on every chart, and OpenCPN receives the checked
 position as estimated (or manual, for a stationary point). To do this the
@@ -76,7 +97,7 @@ a crash, at the next start. When the priority changes, OpenCPN shows its
 own warning. **Override GPS** always starts unchecked.
 
 Limitations of this version: set and drift is not calculated from observed
-positions (cycle 002); with **Override GPS** active, **Start from GPS** is
+positions yet (next version); with **Override GPS** active, **Start from GPS** is
 disabled (OpenCPN only hands the plugin the position it sent itself);
 another plugin that also sends RMC through `PushNMEABuffer` shares the same
 `virtual` source.

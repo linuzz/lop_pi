@@ -5,6 +5,23 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions:
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-08
+
+### Added
+
+- Lines of position: **B** (bearing), **R** (range) and **T** (transit)
+  buttons; tap the object on the chart, type the value. A fix appears where
+  two LOPs cross (methods 1-7, Miguens Vol. I pp. 122-127).
+- Each LOP takes the PC time, shown as `⏱ hh:mm`; tap it to type a time.
+- LOPs, tapped objects and the fix are drawn on the chart, with
+  **Override GPS** on or off.
+- **Ship**: own ship to the fix, and DR starts from it. Only while
+  **Override GPS** is checked; the plugin never checks it.
+
+### Changed
+
+- The armed **Set here** label is "Tap chart" (was clipped on phones).
+
 ## [0.1.2] - 2026-12-08
 
 ### Changed

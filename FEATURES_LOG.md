@@ -53,3 +53,21 @@ Changes authorized by Linus:
 
 - 2026-12-08, 0.2.0 (issue #3): `lop_pi::MouseEventHook` gets one guard line at the top, `if (m_lop_armed) return LopTap(event);`, so chart taps for B, R and T reach the new `LopTap`; the Set here branch is unchanged. His words: "Yes", answering "authorize the two core changes" (cycle 002, gather check).
 - 2026-12-08, 0.2.0 (issue #3): the **Set here** button's armed label "Tap the chart" becomes "Tap chart", so it is not clipped at phone width; button size unchanged. His words: "Yes", as above.
+
+<a id="v020-ldp"></a>
+## 0.2.0 — lines of position, LOP-first (in force)
+
+Request (2026-12-08, issue #3): "fixes 1-7 from methods.md"; the user picks the kind of fix, then the timing ("By default, it would use the times of the computer", or times typed by hand), then is helped to enter the chart point, bearing, distance; "prioritize more using icons and abbreviation / short texts than using full text for the buttons and for the functions." On the LOP-first flow: "Just make sure that all the methods can be done this way."
+
+Buttons **B**, **R**, **T** (icon and short label, full name in the tooltip). Tap one, tap the object on the chart (T: two marks), type the value; the next button saves it. R keeps the last object. Each LOP has a type, source, time and inputs; its time is the PC time, shown as `⏱ hh:mm`, typed over by hand. A fix appears where the last two LOPs cross (methods 1-7), nearest the DR position. LOPs, objects and the fix are drawn on the chart with Override GPS on or off.
+
+Where: `lop::Lop`, `lop::FixFromLops`, `lop::LopTrace` (`src/core/lop.cpp`); `LopPanel::AddLopButtons`, `LopPanel::RebuildLopRows` (`src/lop_panel.cpp`); `lop_pi::OnLopAdd`, `lop_pi::LopTap`, `lop_pi::DrawLops` (`src/lop_pi.cpp`); `lop::DrawLopsDC`, `lop::DrawLopsGL` (`src/overlay_draw.cpp`).
+
+<a id="v020-navio"></a>
+## 0.2.0 — own ship to the fix (in force)
+
+Request (2026-12-08, issue #3): "'set own ship from fix'"; one button, which also starts a new DR from the fix. Owner (2026-12-08, plan approval): the plugin never turns Override GPS on; with Override off, fixes are only recorded on screen as a check on the GPS.
+
+**Ship** (`⌖→⛴`) moves own ship to the fix and DR runs on from the fix time. Enabled only with a fix and with **Override GPS** checked.
+
+Where: `lop_pi::OnFixToShip`, `lop_pi::StartAtFix` (`src/lop_pi.cpp`).
