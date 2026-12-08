@@ -1,7 +1,7 @@
 # Changelog
 
-Formato [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões
-[SemVer](https://semver.org/lang/pt-BR/).
+Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions:
+[SemVer](https://semver.org/).
 
 ## [Unreleased]
 
@@ -9,46 +9,46 @@ Formato [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões
 
 ### Changed
 
-- Resumo e descrição do plugin no catálogo em inglês, sem acentos que o
-  Plugin Manager mostrava trocados.
+- Plugin summary and description in the catalog are in English, without
+  accents that Plugin Manager showed garbled.
 
 ### Fixed
 
-- O OpenCPN não fecha mais ao atualizar o plugin: o painel é apagado na
-  hora ao descarregar.
-- Android: cada dígito digitado aparece na hora.
+- OpenCPN no longer closes when the plugin is updated: the panel is
+  destroyed immediately on unload.
+- Android: each typed digit shows up right away.
 
 ## [0.1.1] - 2026-12-08
 
 ### Changed
 
-- Ícone **LOP** padrão da IMO MSC.1/Circ.1609 na barra, nas cores do
-  NavTools; o botão fica marcado enquanto o painel está aberto.
-- Proa, velocidade e corrente digitadas valem ao tocar Enter, ao sair do
-  campo ou ao fechar o teclado, não a cada tecla; o primeiro toque num campo
-  seleciona o texto.
+- Standard **LOP** icon from IMO MSC.1/Circ.1609 on the toolbar, in the
+  NavTools colours; the button stays checked while the panel is open.
+- Typed heading, speed and set and drift apply on Enter, on leaving the
+  field or on closing the keyboard, not on every keystroke; the first tap on
+  a field selects the text.
 
 ### Fixed
 
-- Painel no Android: redesenho forçado depois de cada toque, mudança e
-  rolagem, e botões ▲ ▼ de rolagem, como no NavTools; a caixa **Sobrepor
-  GPS** não fica mais desatualizada até reabrir o painel; linhas de estado
-  quebradas na largura do painel.
-- Lat e Lon mostram o ponto de partida da estimada.
+- Panel on Android: forced redraw after every tap, change and scroll, and
+  ▲ ▼ scroll buttons, as in NavTools; the **Override GPS** box is no longer
+  stale until the panel is reopened; status lines wrapped to the panel
+  width.
+- Lat and Lon show the starting point of the estimated position.
 
 ## [0.1.0] - 2026-12-08
 
 ### Added
 
-- Esqueleto do plugin `lop_pi` 0.1.0 a partir do NavTools: CMake, CI com os
-  quatro alvos (Win32, Ubuntu, Flatpak, Android arm64), releases, catálogo de
-  plugins próprio, ícone **LOP** na barra com a marca do NavTools.
-- Navegação estimada a partir do GPS, de um ponto tocado na carta ou de
-  coordenadas digitadas, com proa (agulha ou digitada), velocidade na
-  superfície e corrente.
-- **Sobrepor GPS** opcional: o próprio navio segue o plugin só enquanto
-  marcado; a prioridade do GPS volta ao desmarcar, ao descarregar e depois
-  de uma queda.
-- Borda amarela e rótulo **GPS SOBREPOSTO** em toda carta enquanto ativo.
-- Painel com **Partir do GPS**, **Marcar aqui** e campos de proa,
-  velocidade e corrente; tradução pt_BR.
+- Skeleton of the `lop_pi` 0.1.0 plugin from NavTools: CMake, CI with the
+  four targets (Win32, Ubuntu, Flatpak, Android arm64), releases, own plugin
+  catalog, **LOP** toolbar icon with the NavTools brand.
+- Dead reckoning from the GPS, from a point tapped on the chart or from typed
+  coordinates, with heading (sensor or typed), speed through water and set
+  and drift.
+- Optional **Override GPS**: the own ship follows the plugin only while
+  checked; the GPS priority comes back on uncheck, on unload and after a
+  crash.
+- Yellow border and **GPS OVERRIDDEN** label on every chart while active.
+- Panel with **Start from GPS**, **Set here** and heading, speed and set and
+  drift fields; pt_BR translation.

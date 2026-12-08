@@ -1,87 +1,87 @@
 # LOP (`lop_pi`)
 
-Plugin do [OpenCPN](https://opencpn.org) para pôr o próprio navio à mão:
-navegação estimada a partir do GPS, de um ponto tocado na carta ou de
-coordenadas digitadas, com proa, velocidade na superfície e corrente. As
-linhas de posição (marcações, distâncias, alinhamentos) chegam nos próximos
-ciclos.
+[OpenCPN](https://opencpn.org) plugin to place your own ship by hand:
+dead reckoning from the GPS, from a point tapped on the chart or from typed
+coordinates, with heading, speed through water and set and drift. Lines of
+position (bearings, distances, transits) arrive in the next cycles.
 
-O GPS real é sempre o padrão. O próprio navio só segue o plugin enquanto
-**Sobrepor GPS** (**Override GPS**) está marcado, e uma borda amarela fica em
-volta da carta enquanto isso.
+The real GPS is always the default. The own ship follows the plugin only
+while **Override GPS** is checked, and a yellow border stays around the
+chart meanwhile.
 
-Alvos: OpenCPN 5.12.4 Win32 oficial, Ubuntu 24.04, Flatpak (25.08) e
-Android arm64 (OpenCPN 5.14). API de plugin 1.18. Mesma marca, CI e catálogo
-do [NavTools](https://github.com/linuzz/rullercompass_pi).
+Targets: official OpenCPN 5.12.4 Win32, Ubuntu 24.04, Flatpak (25.08) and
+Android arm64 (OpenCPN 5.14). Plugin API 1.18. Same brand, CI and catalog
+as [NavTools](https://github.com/linuzz/rullercompass_pi).
 
 ## Download
 
-Aba [Releases](https://github.com/linuzz/lop_pi/releases):
+[Releases](https://github.com/linuzz/lop_pi/releases) tab:
 
-- `lop_pi.dll` e `lop_pi-*_msvc-wx32-10-x86.tar.gz` — Windows Win32
+- `lop_pi.dll` and `lop_pi-*_msvc-wx32-10-x86.tar.gz` — Windows Win32
 - `lop_pi-*_ubuntu-x86_64-24.04-x86_64.tar.gz` — Ubuntu 24.04
 - `lop_pi-*_flatpak-x86_64-25.08-x86_64.tar.gz` — Flatpak
 - `lop_pi-*_android-arm64-16-arm64.tar.gz` — Android arm64
 
-`latest` leva o build da `main`; `pr-<N>`, os builds de um pull request
-aberto; `catalog`, o catálogo de plugins.
+`latest` carries the build of `main`; `pr-<N>`, the builds of an open pull
+request; `catalog`, the plugin catalog.
 
-## Instalar pelo catálogo de plugins
+## Install from the plugin catalog
 
-URL fixa do catálogo (a `main` e os PRs abertos, nos quatro alvos):
+Fixed catalog URL (`main` and the open PRs, on the four targets):
 
 ```
 https://github.com/linuzz/lop_pi/releases/download/catalog/ocpn-plugins.xml
 ```
 
-1. **Opções → Plugins → Configurações…**, caixa **Catálogo de plugins**.
-2. Em **Selecionar catálogo de plugins**, escolha **custom**, cole a URL e
-   toque em **Concluído**.
-3. Toque em **Atualizar catálogo de plugins: custom**.
-4. Escolha **LOP** e **Instalar** (ou **Atualizar**).
+1. **Options → Plugins → Settings…**, **Plugin Catalog** box.
+2. Under **Select plugin catalog**, choose **custom**, paste the URL and
+   tap **Done**.
+3. Tap **Update plugin catalog: custom**.
+4. Choose **LOP** and **Install** (or **Update**).
 
-No Windows, **Configurações…** só abre com o modo especialista: acrescente
-`CatalogExpert=1` abaixo de `[PlugIns]` em `C:\ProgramData\opencpn\opencpn.ini`
-(OpenCPN fechado, editor como administrador). O catálogo personalizado
-esconde os plugins oficiais; volte para **master** para vê-los. Detalhes e
-casos do Android: README do NavTools, seção "Instalar pelo catálogo de
-plugins" (o mesmo mecanismo).
+On Windows, **Settings…** only opens in expert mode: add
+`CatalogExpert=1` under `[PlugIns]` in `C:\ProgramData\opencpn\opencpn.ini`
+(OpenCPN closed, editor as administrator). The custom catalog hides the
+official plugins; switch back to **master** to see them. Details and
+Android cases: the NavTools README, section on installing from the plugin
+catalog (the same mechanism).
 
-## Como usar
+## How to use
 
-O botão **LOP** da barra abre o painel. O botão fica marcado enquanto
-**Sobrepor GPS** está ativo.
+The **LOP** toolbar button opens the panel. The button stays checked while
+**Override GPS** is active.
 
-- **Partir do GPS** (3 ações): botão da barra, digite a velocidade na
-  superfície, marque **Sobrepor GPS**. Sem ponto de partida, a estimada
-  parte da última posição do GPS.
-- **Ponto na carta** (4 ações): botão da barra, **Marcar aqui**, toque na
-  carta, marque **Sobrepor GPS**.
-- **Posição digitada:** latitude e longitude (`23 05.2 S`, `23°05,2'S`,
-  `-23.0867`) e **Partir desta posição**.
-- **Proa:** com **Proa da agulha** marcada, vale a proa recebida pelo
-  OpenCPN; sem ela por mais de 5 s, vale a digitada, e o painel avisa.
-- **Corrente:** rumo e velocidade digitados; somam ao vetor do navio
-  (Miguens Vol. I, triângulo de corrente).
-- Cada valor novo começa uma pernada nova. Um valor inválido fica em
-  vermelho e o anterior continua valendo. `.` e `,` são o mesmo separador.
+- **Start from GPS** (3 actions): toolbar button, type the speed through
+  water, check **Override GPS**. With no starting point, the estimated
+  position starts from the last GPS position.
+- **Point on the chart** (4 actions): toolbar button, **Set here**, tap the
+  chart, check **Override GPS**.
+- **Typed position:** latitude and longitude (`23 05.2 S`, `23°05,2'S`,
+  `-23.0867`) and **Start at this position**.
+- **Heading:** with **Heading from sensor** checked, the heading received by
+  OpenCPN applies; without it for more than 5 s, the typed one applies, and
+  the panel warns you.
+- **Set and drift:** typed set and drift; they add to the ship's vector
+  (Miguens Vol. I, current triangle).
+- Each new value starts a new leg. An invalid value turns red and the
+  previous one stays in force. `.` and `,` are the same separator.
 
-Enquanto **Sobrepor GPS** está marcado, uma moldura amarela e o rótulo
-**GPS SOBREPOSTO** ficam em toda carta, e o OpenCPN recebe a posição
-marcada como estimada (ou manual, para um ponto parado). Para isso o
-plugin põe sua fonte no topo das prioridades de posição e velocidade do
-OpenCPN (**Opções → Conexões → Prioridades**) e grava as prioridades
-anteriores; elas voltam ao desmarcar, ao fechar o OpenCPN e, depois de
-uma queda, na partida seguinte. Ao trocar a prioridade o OpenCPN mostra
-o próprio aviso. **Sobrepor GPS** sempre começa desmarcado.
+While **Override GPS** is checked, a yellow frame and the label
+**GPS OVERRIDDEN** stay on every chart, and OpenCPN receives the checked
+position as estimated (or manual, for a stationary point). To do this the
+plugin puts its source at the top of OpenCPN's position and speed
+priorities (**Options → Connections → Priorities**) and saves the previous
+priorities; they come back when you uncheck, when OpenCPN closes and, after
+a crash, at the next start. When the priority changes, OpenCPN shows its
+own warning. **Override GPS** always starts unchecked.
 
-Limitações desta versão: a corrente não é calculada a partir de posições
-observadas (ciclo 002); com **Sobrepor GPS** ativo, **Partir do GPS** fica
-desabilitado (o OpenCPN só entrega ao plugin a posição que ele mesmo
-envia); outro plugin que também envie RMC pelo `PushNMEABuffer` divide a
-mesma fonte `virtual`.
+Limitations of this version: set and drift is not calculated from observed
+positions (cycle 002); with **Override GPS** active, **Start from GPS** is
+disabled (OpenCPN only hands the plugin the position it sent itself);
+another plugin that also sends RMC through `PushNMEABuffer` shares the same
+`virtual` source.
 
-## Compilar e testar
+## Build and test
 
 Linux:
 
@@ -92,7 +92,7 @@ ctest --test-dir build --output-on-failure
 cmake --build build --target package_plugin
 ```
 
-Windows Win32 (prompt x86 do Visual Studio, wxWidgets 3.2.8 `vc14x_dll`):
+Windows Win32 (Visual Studio x86 prompt, wxWidgets 3.2.8 `vc14x_dll`):
 
 ```
 cmake -S . -B build -G "Visual Studio 17 2022" -A Win32 -DwxWidgets_ROOT_DIR=%WXWIN% -DwxWidgets_LIB_DIR=%WXWIN%\lib\vc14x_dll
@@ -100,25 +100,25 @@ cmake --build build --config Release --target package_plugin
 ```
 
 Android arm64: `bash ci/build-android-arm64.sh`. Flatpak:
-`bash ci/build-flatpak-tarball.sh`. O CI (`.github/workflows/build.yml`)
-roda os quatro e os testes em cada push e pull request.
+`bash ci/build-flatpak-tarball.sh`. CI (`.github/workflows/build.yml`)
+runs all four and the tests on every push and pull request.
 
-Testes Python, sem compilar: `python -I tests/test_<nome>.py`.
+Python tests, no build needed: `python -I tests/test_<name>.py`.
 
-## Estrutura
+## Layout
 
 ```
-src/lop_pi.*         classe do plugin: barra, callbacks do OpenCPN
-src/core/            código sem wx, testado por ctest
-tests/               testes C++ (ctest) e Python
-cmake/, ci/          empacotamento, checagens dos tarballs, catálogo
-libs/opencpn-api/    ocpn_plugin.h e opencpn.lib Win32 da API 1.18 oficial
-po/pt_BR.po          tradução (também instalada como pt)
-FEATURES_MAP.md      funções protegidas (mapa); detalhe em FEATURES_LOG.md
+src/lop_pi.*         plugin class: toolbar, OpenCPN callbacks
+src/core/            wx-free code, tested by ctest
+tests/               C++ (ctest) and Python tests
+cmake/, ci/          packaging, tarball checks, catalog
+libs/opencpn-api/    ocpn_plugin.h and Win32 opencpn.lib of the official API 1.18
+po/pt_BR.po          translation (also installed as pt)
+FEATURES_MAP.md      protected functions (map); detail in FEATURES_LOG.md
 ```
 
-## Licença
+## License
 
-GPL-2.0-or-later, a mesma do OpenCPN. Veja `LICENSE`. O header
-`libs/opencpn-api/ocpn_plugin.h` e o `opencpn.lib` vêm do projeto OpenCPN
-([opencpn-libs](https://github.com/OpenCPN/opencpn-libs), `api-18`).
+GPL-2.0-or-later, the same as OpenCPN. See `LICENSE`. The header
+`libs/opencpn-api/ocpn_plugin.h` and `opencpn.lib` come from the OpenCPN
+project ([opencpn-libs](https://github.com/OpenCPN/opencpn-libs), `api-18`).
