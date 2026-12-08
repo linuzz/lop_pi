@@ -585,4 +585,159 @@ void DrawOverrideGL(int width, int height, int thickness, ChartScheme scheme, co
 #endif
 }
 
+namespace {
+
+wxColour LopColour(ChartScheme scheme) {
+    switch (scheme) {
+        case ChartScheme::Night:
+            return wxColour(110, 0, 110);
+        case ChartScheme::Dusk:
+            return wxColour(140, 0, 140);
+        case ChartScheme::Day:
+        default:
+            return wxColour(176, 0, 176);
+    }
+}
+
+// Sizes in pixels for a scale (1 on desktop, larger on a phone).
+struct LopSizes {
+    double half_line;
+    double mark;
+    double ring_in;
+    double ring_out;
+    double dot;
+};
+
+LopSizes LopSizesFor(double scale) {
+    const double s = SafeScale(scale);
+    return {std::max(1.0, 1.0 * s), 3.0 * s, 7.0 * s, 9.0 * s, 2.5 * s};
+}
+
+// A point far off the canvas (a line projected past the chart edge) is
+// left out rather than drawn with a huge coordinate.
+bool Usable(const LopPx& p) {
+    return std::isfinite(p.x) && std::isfinite(p.y) && std::fabs(p.x) < 20000 && std::fabs(p.y) < 20000;
+}
+
+// Triangles (three points each) for every shape, shared by the GL paths:
+// GLES has no wide lines, so a line is a thin quad, a dot a fan.
+void PushTriangle(std::vector<LopPx>& out, LopPx a, LopPx b, LopPx c) { out.insert(out.end(), {a, b, c}); }
+
+void PushSegment(std::vector<LopPx>& out, LopPx p, LopPx q, double half) {
+    const double dx = q.x - p.x;
+    const double dy = q.y - p.y;
+    const double len = std::hypot(dx, dy);
+    if (len < 1e-6) {
+        return;
+    }
+    const double nx = -dy / len * half;
+    const double ny = dx / len * half;
+    const LopPx a{p.x + nx, p.y + ny};
+    const LopPx b{q.x + nx, q.y + ny};
+    const LopPx c{q.x - nx, q.y - ny};
+    const LopPx d{p.x - nx, p.y - ny};
+    PushTriangle(out, a, b, c);
+    PushTriangle(out, a, c, d);
+}
+
+void PushRing(std::vector<LopPx>& out, LopPx c, double r_in, double r_out) {
+    constexpr int kSteps = 32;
+    for (int i = 0; i < kSteps; ++i) {
+        const double t0 = 2.0 * 3.14159265358979323846 * i / kSteps;
+        const double t1 = 2.0 * 3.14159265358979323846 * (i + 1) / kSteps;
+        const LopPx a{c.x + r_out * std::cos(t0), c.y + r_out * std::sin(t0)};
+        const LopPx b{c.x + r_out * std::cos(t1), c.y + r_out * std::sin(t1)};
+        const LopPx d{c.x + r_in * std::cos(t0), c.y + r_in * std::sin(t0)};
+        const LopPx e{c.x + r_in * std::cos(t1), c.y + r_in * std::sin(t1)};
+        if (r_in <= 0) {
+            PushTriangle(out, c, a, b);
+        } else {
+            PushTriangle(out, a, b, e);
+            PushTriangle(out, a, e, d);
+        }
+    }
+}
+
+std::vector<LopPx> LopTriangles(const LopOverlay& overlay, double scale) {
+    const LopSizes sizes = LopSizesFor(scale);
+    std::vector<LopPx> out;
+    for (const std::vector<LopPx>& line : overlay.lines) {
+        for (size_t i = 1; i < line.size(); ++i) {
+            if (Usable(line[i - 1]) && Usable(line[i])) {
+                PushSegment(out, line[i - 1], line[i], sizes.half_line);
+            }
+        }
+    }
+    for (const LopPx& mark : overlay.marks) {
+        if (Usable(mark)) {
+            PushRing(out, mark, 0, sizes.mark);
+        }
+    }
+    if (overlay.has_fix && Usable(overlay.fix)) {
+        PushRing(out, overlay.fix, sizes.ring_in, sizes.ring_out);
+        PushRing(out, overlay.fix, 0, sizes.dot);
+    }
+    return out;
+}
+
+}  // namespace
+
+void DrawLopsDC(wxDC& dc, const LopOverlay& overlay, ChartScheme scheme, double scale) {
+    const LopSizes sizes = LopSizesFor(scale);
+    const wxColour colour = LopColour(scheme);
+    const int width = std::max(1, static_cast<int>(std::lround(2 * sizes.half_line)));
+    dc.SetPen(wxPen(colour, width));
+    dc.SetBrush(*wxTRANSPARENT_BRUSH);
+    auto px = [](const LopPx& p) { return wxPoint(static_cast<int>(std::lround(p.x)), static_cast<int>(std::lround(p.y))); };
+    for (const std::vector<LopPx>& line : overlay.lines) {
+        for (size_t i = 1; i < line.size(); ++i) {
+            if (Usable(line[i - 1]) && Usable(line[i])) {
+                dc.DrawLine(px(line[i - 1]), px(line[i]));
+            }
+        }
+    }
+    if (overlay.has_fix && Usable(overlay.fix)) {
+        dc.SetPen(wxPen(colour, std::max(1, static_cast<int>(std::lround(sizes.ring_out - sizes.ring_in)))));
+        dc.DrawCircle(px(overlay.fix), static_cast<int>(std::lround((sizes.ring_in + sizes.ring_out) / 2)));
+    }
+    dc.SetPen(wxPen(colour, 1));
+    dc.SetBrush(wxBrush(colour));
+    for (const LopPx& mark : overlay.marks) {
+        if (Usable(mark)) {
+            dc.DrawCircle(px(mark), static_cast<int>(std::lround(sizes.mark)));
+        }
+    }
+    if (overlay.has_fix && Usable(overlay.fix)) {
+        dc.DrawCircle(px(overlay.fix), static_cast<int>(std::lround(sizes.dot)));
+    }
+}
+
+void DrawLopsGL(int width, int height, const LopOverlay& overlay, ChartScheme scheme, double scale) {
+    const std::vector<LopPx> triangles = LopTriangles(overlay, scale);
+    if (triangles.empty()) {
+        return;
+    }
+    const wxColour colour = LopColour(scheme);
+#if !defined(LOP_GLES2)
+    GlRestore restore(width, height);
+    glColor4ub(colour.Red(), colour.Green(), colour.Blue(), 255);
+    glBegin(GL_TRIANGLES);
+    for (const LopPx& p : triangles) {
+        glVertex2d(p.x, p.y);
+    }
+    glEnd();
+#else
+    GlesRestore restore(width, height);
+    if (!restore.ready()) {
+        return;
+    }
+    std::vector<GlesVertex> vertices;
+    vertices.reserve(triangles.size());
+    for (const LopPx& p : triangles) {
+        vertices.push_back(MakeVertex(static_cast<float>(p.x), static_cast<float>(p.y), colour, 1.f, 0.f, 0.f));
+    }
+    DrawGlesVertices(vertices, false);
+#endif
+}
+
 }  // namespace lop

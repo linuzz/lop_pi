@@ -446,22 +446,84 @@ bool lop_pi::DrawBorder(wxDC* dc, PlugIn_ViewPort* viewport, int canvas_index) {
     return true;
 }
 
-bool lop_pi::RenderOverlay(wxDC& dc, PlugIn_ViewPort* viewport) { return DrawBorder(&dc, viewport, 0); }
+// LOPs, tapped objects and the fix, drawn with Override GPS on or off (a fix
+// with Override off is a check on the GPS).
+bool lop_pi::DrawLops(wxDC* dc, PlugIn_ViewPort* viewport, int canvas_index) {
+    if (m_lops.empty() || !viewport || viewport->pix_width <= 0 || viewport->pix_height <= 0) {
+        return false;
+    }
+    auto to_px = [viewport](lop::LatLon at) {
+        wxPoint2DDouble p;
+        GetDoubleCanvasPixLL(viewport, &p, at.lat, at.lon);
+        return lop::LopPx{p.m_x, p.m_y};
+    };
+    // Lines long enough to cross the screen.
+    double length_nm = 20;
+    if (viewport->view_scale_ppm > 0) {
+        length_nm = std::hypot(viewport->pix_width, viewport->pix_height) / viewport->view_scale_ppm / 1852.0;
+    }
+    length_nm = std::max(0.5, std::min(500.0, length_nm));
+    lop::LopOverlay overlay;
+    for (const lop::Lop& line : m_lops) {
+        const std::vector<lop::LatLon> trace = lop::LopTrace(line, length_nm);
+        if (!trace.empty()) {
+            std::vector<lop::LopPx> px;
+            px.reserve(trace.size());
+            for (const lop::LatLon& at : trace) {
+                px.push_back(to_px(at));
+            }
+            overlay.lines.push_back(px);
+        }
+        if (line.has_object) {
+            overlay.marks.push_back(to_px(line.object));
+        }
+        if (line.has_object2) {
+            overlay.marks.push_back(to_px(line.object2));
+        }
+    }
+    if (m_fix.status == lop::FixStatus::Ok) {
+        overlay.has_fix = true;
+        overlay.fix = to_px(m_fix.at);
+    }
+    double scale = 1.0;
+    if (wxWindow* canvas = canvas_index >= 0 ? GetCanvasByIndex(canvas_index) : nullptr) {
+        scale = canvas->GetContentScaleFactor();
+    }
+    if (kTouchInput) {
+        scale = std::max(scale, UiScale());
+    }
+    if (dc) {
+        lop::DrawLopsDC(*dc, overlay, SchemeFrom(m_scheme), scale);
+    } else {
+        lop::DrawLopsGL(viewport->pix_width, viewport->pix_height, overlay, SchemeFrom(m_scheme), scale);
+    }
+    return true;
+}
 
-bool lop_pi::RenderGLOverlay(wxGLContext*, PlugIn_ViewPort* viewport) { return DrawBorder(nullptr, viewport, 0); }
+bool lop_pi::RenderOverlay(wxDC& dc, PlugIn_ViewPort* viewport) {
+    const bool lops = DrawLops(&dc, viewport, 0);
+    return DrawBorder(&dc, viewport, 0) || lops;
+}
+
+bool lop_pi::RenderGLOverlay(wxGLContext*, PlugIn_ViewPort* viewport) {
+    const bool lops = DrawLops(nullptr, viewport, 0);
+    return DrawBorder(nullptr, viewport, 0) || lops;
+}
 
 bool lop_pi::RenderOverlayMultiCanvas(wxDC& dc, PlugIn_ViewPort* viewport, int canvas_index, int priority) {
     if (priority != OVERLAY_LEGACY && priority != -1) {
         return false;
     }
-    return DrawBorder(&dc, viewport, canvas_index);
+    const bool lops = DrawLops(&dc, viewport, canvas_index);
+    return DrawBorder(&dc, viewport, canvas_index) || lops;
 }
 
 bool lop_pi::RenderGLOverlayMultiCanvas(wxGLContext*, PlugIn_ViewPort* viewport, int canvas_index, int priority) {
     if (priority != OVERLAY_LEGACY && priority != -1) {
         return false;
     }
-    return DrawBorder(nullptr, viewport, canvas_index);
+    const bool lops = DrawLops(nullptr, viewport, canvas_index);
+    return DrawBorder(nullptr, viewport, canvas_index) || lops;
 }
 
 bool lop_pi::OnOverride(bool on) {
