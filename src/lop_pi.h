@@ -82,6 +82,7 @@ protected:
     bool m_override_available = false;
     lop::DeadReckoner m_dr;
     StartSource m_start_source = StartSource::None;
+    unsigned m_start_serial = 0;    // counts DR starts, for the panel's Lat/Lon
     lop::Motion m_typed;
     bool m_hdg_sensor_wanted = true;
     bool m_gps_valid = false;

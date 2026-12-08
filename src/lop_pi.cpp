@@ -330,6 +330,7 @@ bool lop_pi::StartFromGps() {
 void lop_pi::StartAt(lop::LatLon where, StartSource source) {
     m_dr.Start(where, NowSeconds());
     m_start_source = source;
+    ++m_start_serial;
     if (m_override) {
         Feed(NowSeconds());
     }
@@ -565,7 +566,11 @@ LopPanelState lop_pi::PanelState() const {
     } else if (!m_dr.started() && !m_gps_valid) {
         state.hint = _("No position yet: wait for the GPS, tap Set here or type a position.");
     }
+    state.start_serial = m_start_serial;
     if (m_dr.started()) {
+        state.start_known = true;
+        state.start_lat = m_dr.start().lat;
+        state.start_lon = m_dr.start().lon;
         const lop::LatLon where = m_dr.position();
         const wxString position = wxString::FromUTF8(lop::FormatLatitude(where.lat).c_str()) + "  " +
                                   wxString::FromUTF8(lop::FormatLongitude(where.lon).c_str());

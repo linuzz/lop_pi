@@ -17,6 +17,7 @@
 #include <wx/display.h>
 #include <wx/eventfilter.h>
 #include <wx/log.h>
+#include <wx/panel.h>
 #include <wx/scrolwin.h>
 #include <wx/settings.h>
 #include <wx/sizer.h>
@@ -75,6 +76,34 @@ void PrepareNumericKeyboard(wxWindow* text) {
 #if defined(__WXQT__)
     if (auto* edit = qobject_cast<QLineEdit*>(text ? text->GetHandle() : nullptr)) {
         edit->setInputMethodHints(Qt::ImhFormattedNumbersOnly);
+    }
+#else
+    (void)text;
+#endif
+}
+
+// Android: open or close the soft keyboard for a field (as in NavTools).
+void ShowSoftKeyboard(wxWindow* text) {
+#if defined(__WXQT__)
+    if (QWidget* widget = text ? text->GetHandle() : nullptr) {
+        widget->activateWindow();
+        widget->setFocus(Qt::OtherFocusReason);
+        if (QInputMethod* input = QGuiApplication::inputMethod()) {
+            input->show();
+        }
+    }
+#else
+    (void)text;
+#endif
+}
+
+void HideSoftKeyboard(wxWindow* text) {
+#if defined(__WXQT__)
+    if (QWidget* widget = text ? text->GetHandle() : nullptr) {
+        widget->clearFocus();
+    }
+    if (QInputMethod* input = QGuiApplication::inputMethod()) {
+        input->hide();
     }
 #else
     (void)text;
@@ -331,15 +360,45 @@ LopPanel::LopPanel(wxWindow* parent, LopHost* host, const LopPanelValues& values
                 static_cast<TouchPanelFilter*>(m_touch_filter.get())->AllowNext();
                 box->GetEventHandler()->ProcessEvent(click);
             },
-            [this] {
-                Refresh();
-                Update();
-            });
+            [this] { RequestTouchRepaint(); });
         wxEvtHandler::AddFilter(m_touch_filter.get());
     }
 
     m_scroll = new wxScrolledWindow(this, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxVSCROLL | wxBORDER_NONE);
     m_scroll->SetScrollRate(0, lop::ScalePx(16, ui));
+    auto* root = new wxBoxSizer(wxVERTICAL);
+    if (TouchLayout()) {
+        // As in NavTools: the panel gets no finger drag on Android, so it
+        // scrolls by the bar and by these page buttons, and redraws after
+        // each scroll (the device left traces of the old position).
+        auto repaint = [this](wxScrollWinEvent& event) {
+            event.Skip();
+            RequestTouchRepaint();
+        };
+        m_scroll->Bind(wxEVT_SCROLLWIN_TOP, repaint);
+        m_scroll->Bind(wxEVT_SCROLLWIN_BOTTOM, repaint);
+        m_scroll->Bind(wxEVT_SCROLLWIN_LINEUP, repaint);
+        m_scroll->Bind(wxEVT_SCROLLWIN_LINEDOWN, repaint);
+        m_scroll->Bind(wxEVT_SCROLLWIN_PAGEUP, repaint);
+        m_scroll->Bind(wxEVT_SCROLLWIN_PAGEDOWN, repaint);
+        m_scroll->Bind(wxEVT_SCROLLWIN_THUMBTRACK, repaint);
+        m_scroll->Bind(wxEVT_SCROLLWIN_THUMBRELEASE, repaint);
+        auto* bar_panel = new wxPanel(this);
+        auto* bar = new wxBoxSizer(wxHORIZONTAL);
+        auto* up = new wxButton(bar_panel, wxID_ANY, wxString::FromUTF8("\xE2\x96\xB2"));
+        auto* down = new wxButton(bar_panel, wxID_ANY, wxString::FromUTF8("\xE2\x96\xBC"));
+        const lop::TouchSizes sizes = lop::TouchSizesFor(ui);
+        up->SetMinSize(wxSize(2 * sizes.button, sizes.button));
+        down->SetMinSize(wxSize(2 * sizes.button, sizes.button));
+        up->SetName("up");
+        down->SetName("down");
+        bar->Add(up, 0, wxRIGHT, FromDIP(8));
+        bar->Add(down, 0);
+        bar_panel->SetSizer(bar);
+        up->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { ScrollPage(-1); });
+        down->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { ScrollPage(1); });
+        root->Add(bar_panel, 0, wxLEFT | wxRIGHT | wxTOP, FromDIP(4));
+    }
     wxWindow* p = m_scroll;
     const int gap = FromDIP(6);
     auto* body = new wxBoxSizer(wxVERTICAL);
@@ -366,6 +425,8 @@ LopPanel::LopPanel(wxWindow* parent, LopHost* host, const LopPanelValues& values
     position->AddGrowableCol(1);
     m_lat = new wxTextCtrl(p, wxID_ANY, "", wxDefaultPosition, wxDefaultSize, wxTE_PROCESS_ENTER);
     m_lon = new wxTextCtrl(p, wxID_ANY, "", wxDefaultPosition, wxDefaultSize, wxTE_PROCESS_ENTER);
+    m_lat->SetName("Lat");
+    m_lon->SetName("Lon");
     m_lat->SetHint("23 05.2 S");
     m_lon->SetHint("043 10.1 W");
     position->Add(new wxStaticText(p, wxID_ANY, _("Lat")), 0, wxALIGN_CENTER_VERTICAL);
@@ -382,18 +443,23 @@ LopPanel::LopPanel(wxWindow* parent, LopHost* host, const LopPanelValues& values
 
     auto* motion = new wxFlexGridSizer(2, gap, gap);
     motion->AddGrowableCol(1);
-    auto add_number = [&](const wxString& label, double value, int decimals) {
-        auto* field = new wxTextCtrl(p, wxID_ANY, Number(value, decimals));
-        PrepareNumericKeyboard(field);
+    auto add_number = [&](NumberField& number, const wxString& label, const char* name, double value, int decimals,
+                          bool (*valid)(double), void (LopHost::*apply)(double)) {
+        number.field = new wxTextCtrl(p, wxID_ANY, Number(value, decimals), wxDefaultPosition, wxDefaultSize,
+                                      wxTE_PROCESS_ENTER);
+        number.field->SetName(name);
+        number.valid = valid;
+        number.apply = apply;
+        number.applied = value;
+        PrepareNumericKeyboard(number.field);
         motion->Add(new wxStaticText(p, wxID_ANY, label), 0, wxALIGN_CENTER_VERTICAL);
-        motion->Add(field, 1, wxEXPAND);
-        return field;
+        motion->Add(number.field, 1, wxEXPAND);
     };
-    m_hdg = add_number(_("HDG (°)"), values.hdg, 1);
-    m_stw = add_number(_("STW (kn)"), values.stw, 1);
-    m_set = add_number(_("Set (°)"), values.set, 0);
-    m_drift = add_number(_("Drift (kn)"), values.drift, 1);
-    EqualizeWidths({m_lat, m_lon, m_hdg, m_stw, m_set, m_drift});
+    add_number(m_hdg, _("HDG (°)"), "HDG", values.hdg, 1, lop::ValidHeading, &LopHost::OnTypedHeading);
+    add_number(m_stw, _("STW (kn)"), "STW", values.stw, 1, lop::ValidStw, &LopHost::OnStw);
+    add_number(m_set, _("Set (°)"), "Set", values.set, 0, lop::ValidHeading, &LopHost::OnSet);
+    add_number(m_drift, _("Drift (kn)"), "Drift", values.drift, 1, lop::ValidDrift, &LopHost::OnDrift);
+    EqualizeWidths({m_lat, m_lon, m_hdg.field, m_stw.field, m_set.field, m_drift.field});
     body->Add(motion, 0, wxLEFT | wxRIGHT | wxEXPAND, gap);
 
     m_position = new wxStaticText(p, wxID_ANY, "");
@@ -407,7 +473,6 @@ LopPanel::LopPanel(wxWindow* parent, LopHost* host, const LopPanelValues& values
         EnlargeForTouch(m_scroll, lop::TouchSizesFor(ui));
     }
     m_scroll->SetSizer(body);
-    auto* root = new wxBoxSizer(wxVERTICAL);
     root->Add(m_scroll, 1, wxEXPAND);
     SetSizer(root);
 
@@ -433,11 +498,47 @@ LopPanel::LopPanel(wxWindow* parent, LopHost* host, const LopPanelValues& values
             m_host->OnHeadingFromSensor(m_sensor->GetValue());
         }
     });
-    m_hdg->Bind(wxEVT_TEXT, [this](wxCommandEvent&) { OnNumber(m_hdg, lop::ValidHeading, &LopHost::OnTypedHeading); });
-    m_stw->Bind(wxEVT_TEXT, [this](wxCommandEvent&) { OnNumber(m_stw, lop::ValidStw, &LopHost::OnStw); });
-    m_set->Bind(wxEVT_TEXT, [this](wxCommandEvent&) { OnNumber(m_set, lop::ValidHeading, &LopHost::OnSet); });
-    m_drift->Bind(wxEVT_TEXT, [this](wxCommandEvent&) { OnNumber(m_drift, lop::ValidDrift, &LopHost::OnDrift); });
+    for (NumberField* number : {&m_hdg, &m_stw, &m_set, &m_drift}) {
+        AddNumberBindings(*number);
+    }
+    PrepareField(m_lat);
+    PrepareField(m_lon);
+    m_override->SetName("Override GPS");
+    m_sensor->SetName("Heading from sensor");
+    m_from_gps->SetName("Start from GPS");
+    m_set_here->SetName("Set here");
+    m_set_typed->SetName("Start at this position");
     Bind(wxEVT_CLOSE_WINDOW, &LopPanel::OnClose, this);
+    if (TouchLayout()) {
+        m_repaint_timer.SetOwner(this);
+        Bind(wxEVT_TIMER, [this](wxTimerEvent& event) {
+            if (&event.GetTimer() == &m_repaint_timer) {
+                RequestTouchRepaint();
+            } else {
+                event.Skip();
+            }
+        });
+#if defined(__WXQT__)
+        // Keyboard opening or closing: apply what was typed, then redraw.
+        QInputMethod* input = QGuiApplication::inputMethod();
+        QWidget* context = GetHandle();
+        if (input && context) {
+            const QMetaObject::Connection connection =
+                QObject::connect(input, &QInputMethod::visibleChanged, context, [this] {
+                    const QInputMethod* method = QGuiApplication::inputMethod();
+                    const bool visible = method && method->isVisible();
+                    if (auto* filter = static_cast<TouchPanelFilter*>(m_touch_filter.get())) {
+                        filter->Note(visible ? "keyboard shown" : "keyboard hidden");
+                    }
+                    if (!visible) {
+                        ApplyAllNumbers();
+                    }
+                    RequestTouchRepaint(300);
+                });
+            m_disconnect_keyboard = [connection] { QObject::disconnect(connection); };
+        }
+#endif
+    }
 
     Layout();
     Fit();
@@ -445,6 +546,10 @@ LopPanel::LopPanel(wxWindow* parent, LopHost* host, const LopPanelValues& values
 }
 
 LopPanel::~LopPanel() {
+    m_repaint_timer.Stop();
+    if (m_disconnect_keyboard) {
+        m_disconnect_keyboard();
+    }
     if (m_touch_filter) {
         wxEvtHandler::RemoveFilter(m_touch_filter.get());
     }
@@ -470,14 +575,72 @@ void LopPanel::Flag(wxTextCtrl* field, bool bad) {
     }
 }
 
-// An invalid value is flagged and the last valid one stays in force.
-void LopPanel::OnNumber(wxTextCtrl* field, bool (*valid)(double), void (LopHost::*apply)(double)) {
+// Typed values are checked on every key (an invalid one is flagged) but
+// applied only on Enter (✓ on the Android keyboard), when the field loses
+// focus or when the keyboard closes: half-typed values ("2" on the way to
+// "270") must not move own ship. The last valid value stays in force.
+void LopPanel::AddNumberBindings(NumberField& number) {
+    NumberField* n = &number;
+    number.field->Bind(wxEVT_TEXT, [n](wxCommandEvent&) {
+        double value = 0;
+        Flag(n->field, !ParseNumber(*n, value));
+    });
+    number.field->Bind(wxEVT_TEXT_ENTER, [this, n](wxCommandEvent&) {
+        ApplyNumber(*n);
+        if (TouchLayout()) {
+            CallAfter([this, n] {
+                HideSoftKeyboard(n->field);
+                RequestTouchRepaint();
+            });
+        }
+    });
+    number.field->Bind(wxEVT_KILL_FOCUS, [this, n](wxFocusEvent& event) {
+        ApplyNumber(*n);
+        event.Skip();
+    });
+    PrepareField(number.field);
+}
+
+bool LopPanel::ParseNumber(const NumberField& number, double& value) {
+    return lop::ParseDecimal(Utf8Of(number.field->GetValue()), value) && number.valid(value);
+}
+
+void LopPanel::ApplyNumber(NumberField& number) {
     double value = 0;
-    const bool ok = lop::ParseDecimal(Utf8Of(field->GetValue()), value) && valid(value);
-    Flag(field, !ok);
-    if (ok && m_host) {
-        (m_host->*apply)(value);
+    const bool ok = ParseNumber(number, value);
+    Flag(number.field, !ok);
+    if (ok && value != number.applied && m_host) {
+        number.applied = value;
+        (m_host->*number.apply)(value);
     }
+}
+
+void LopPanel::ApplyAllNumbers() {
+    for (NumberField* number : {&m_hdg, &m_stw, &m_set, &m_drift}) {
+        ApplyNumber(*number);
+    }
+}
+
+// The first tap or click on a field selects its text, so what is typed
+// replaces it (on the phone "10" became "0.010").
+void LopPanel::PrepareField(wxTextCtrl* field) {
+    field->Bind(wxEVT_SET_FOCUS, [this, field](wxFocusEvent& event) {
+        m_select_on_up = field;
+        event.Skip();
+    });
+    field->Bind(wxEVT_LEFT_UP, [this, field](wxMouseEvent& event) {
+        event.Skip();
+        if (m_select_on_up != field) {
+            return;
+        }
+        m_select_on_up = nullptr;
+        CallAfter([this, field] {
+            field->SelectAll();
+            if (TouchLayout()) {
+                ShowSoftKeyboard(field);
+            }
+        });
+    });
 }
 
 void LopPanel::OnTypedPosition() {
@@ -494,9 +657,15 @@ void LopPanel::OnTypedPosition() {
 
 void LopPanel::ShowState(const LopPanelState& state) {
     bool relayout = false;
-    auto text = [&relayout](wxStaticText* label, const wxString& value) {
-        if (label->GetLabel() != value) {
+    bool changed = false;
+    auto text = [this, &relayout](wxStaticText* label, const wxString& value) {
+        if (m_raw_text[label] != value) {
+            m_raw_text[label] = value;
             label->SetLabel(value);
+            if (TouchLayout() && m_wrap > 0) {
+                label->Wrap(m_wrap);
+            }
+            label->InvalidateBestSize();
             relayout = true;
         }
         if (label->IsShown() != !value.empty()) {
@@ -506,12 +675,30 @@ void LopPanel::ShowState(const LopPanelState& state) {
     };
     if (m_override->GetValue() != state.override_on) {
         m_override->SetValue(state.override_on);
+        changed = true;
     }
-    m_override->Enable(state.override_on || state.override_allowed);
-    m_from_gps->Enable(state.start_from_gps_allowed);
+    const bool override_enabled = state.override_on || state.override_allowed;
+    if (m_override->IsEnabled() != override_enabled) {
+        m_override->Enable(override_enabled);
+        changed = true;
+    }
+    if (m_from_gps->IsEnabled() != state.start_from_gps_allowed) {
+        m_from_gps->Enable(state.start_from_gps_allowed);
+        changed = true;
+    }
     if (m_set_here_armed != state.set_here_armed) {
         m_set_here_armed = state.set_here_armed;
         m_set_here->SetLabel(m_set_here_armed ? _("Tap the chart") : _("Set here"));
+        changed = true;
+    }
+    // A new start point (GPS, chart tap or typed) shows in Lat/Lon.
+    if (state.start_known && state.start_serial != m_start_serial) {
+        m_start_serial = state.start_serial;
+        m_lat->ChangeValue(wxString::FromUTF8(lop::FormatLatitude(state.start_lat).c_str()));
+        m_lon->ChangeValue(wxString::FromUTF8(lop::FormatLongitude(state.start_lon).c_str()));
+        Flag(m_lat, false);
+        Flag(m_lon, false);
+        changed = true;
     }
     text(m_hint, state.hint);
     text(m_position, state.position_line);
@@ -524,6 +711,88 @@ void LopPanel::ShowState(const LopPanelState& state) {
             Fit();
         }
     }
+    if (changed || relayout) {
+        // Android does not redraw the panel after a change until it is
+        // hidden and shown again (NavTools cycle 002).
+        RequestTouchRepaint(150);
+    }
+}
+
+// Touch: status lines wrap to the panel width instead of being cut off.
+void LopPanel::WrapStatus() {
+    for (auto& entry : m_raw_text) {
+        entry.first->SetLabel(entry.second);
+        if (m_wrap > 0) {
+            entry.first->Wrap(m_wrap);
+        }
+        entry.first->InvalidateBestSize();
+    }
+}
+
+// Android: a forced redraw, as in NavTools. wx Refresh/Update and Qt
+// update/repaint, then a 1 px move up and back so Android recomposes the
+// window, like hiding and showing it but without a flash. One per event
+// loop pass; with a delay, one per interval.
+void LopPanel::RequestTouchRepaint(int delay_ms) {
+    if (!TouchLayout()) {
+        return;
+    }
+    if (delay_ms > 0) {
+        if (!m_repaint_timer.IsRunning()) {
+            m_repaint_timer.StartOnce(delay_ms);
+        }
+        return;
+    }
+    if (m_repaint_pending) {
+        return;
+    }
+    m_repaint_pending = true;
+    CallAfter([this] {
+        m_repaint_pending = false;
+        if (!IsShown()) {
+            return;
+        }
+        m_scroll->Refresh();
+        Refresh();
+        Update();
+#if defined(__WXQT__)
+        if (QWidget* widget = GetHandle()) {
+            widget->update();
+            widget->repaint();
+        }
+#endif
+        const wxPoint at = GetPosition();
+        Move(at.x, at.y - 1);
+        CallAfter([this, at] {
+            if (IsShown()) {
+                Move(at);
+            }
+        });
+        int view_x = 0;
+        int view_y = 0;
+        m_scroll->GetViewStart(&view_x, &view_y);
+        if (auto* filter = static_cast<TouchPanelFilter*>(m_touch_filter.get())) {
+            filter->Note(wxString::Format("repaint at %d,%d scroll %d override %d", at.x, at.y, view_y,
+                                          m_override->GetValue() ? 1 : 0));
+        }
+    });
+}
+
+// ▲ ▼: scroll almost one panel height per tap.
+void LopPanel::ScrollPage(int direction) {
+    int ux = 0;
+    int uy = 0;
+    m_scroll->GetScrollPixelsPerUnit(&ux, &uy);
+    const int unit = std::max(1, uy);
+    const int page = std::max(1, m_scroll->GetClientSize().GetHeight() * 4 / 5 / unit);
+    int vx = 0;
+    int vy = 0;
+    m_scroll->GetViewStart(&vx, &vy);
+    m_scroll->Scroll(-1, std::max(0, vy + direction * page));
+    if (auto* filter = static_cast<TouchPanelFilter*>(m_touch_filter.get())) {
+        filter->Note(wxString::Format("scroll page %s from %d", direction < 0 ? "up" : "down", vy));
+    }
+    RequestTouchRepaint();
 }
 
 // Android and tablet: full width at the bottom of the chart, at most half its
@@ -546,9 +815,16 @@ void LopPanel::KeepInsideWorkArea() {
             area = inside;
         }
     }
-    const int content = m_scroll->GetSizer()->GetMinSize().GetHeight() + FromDIP(8);
+    const lop::TouchSizes sizes = lop::TouchSizesFor(ui);
+    m_wrap = std::max(lop::ScalePx(80, ui), area.width - 2 * FromDIP(6) - sizes.scroll_bar - FromDIP(8));
+    WrapStatus();
+    m_scroll->GetSizer()->Layout();
+    const int bar = 2 * FromDIP(4) + sizes.button;
+    const int content = m_scroll->GetSizer()->GetMinSize().GetHeight() + bar + FromDIP(8);
     const lop::PxRect sheet = lop::BottomSheetRect({area.x, area.y, area.width, area.height}, content, 0.5,
                                                    lop::ScalePx(160, ui));
     SetSize(sheet.x, sheet.y, sheet.width, sheet.height);
+    Layout();
     m_scroll->FitInside();
+    RequestTouchRepaint();
 }

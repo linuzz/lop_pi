@@ -22,3 +22,6 @@ Formato [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões
 - Borda amarela e rótulo **GPS SOBREPOSTO** em toda carta enquanto ativo.
 - Painel com **Partir do GPS**, **Marcar aqui** e campos de proa,
   velocidade e corrente; tradução pt_BR.
+- Painel no Android: redesenho forçado depois de cada toque, mudança e
+  rolagem, e botões ▲ ▼ de rolagem, como no NavTools; linhas de estado
+  quebradas na largura do painel.
