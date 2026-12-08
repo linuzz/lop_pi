@@ -713,12 +713,12 @@ bool ParseLopTime(const wxString& text, double& time_s) {
 // tooltip (owner: icons and short texts). Below them the LOP rows and one
 // line saying what to tap next or where the fix is.
 void LopPanel::AddLopButtons(wxWindow* parent, wxSizer* body, int gap, double ui) {
-    const wxString labels[4] = {_("B"), _("R"), _("T"), _("Ship")};
+    const wxString labels[4] = {_("B"), _("R"), _("T"), _("Fix")};
     const wxString tips[4] = {_("Bearing: tap the object on the chart, then type the bearing"),
                               _("Range: tap the object (or keep the last one), then type the range in NM"),
                               _("Transit: tap the two marks in line on the chart"),
-                              _("Own ship to the fix: DR starts from the fix")};
-    const char* names[4] = {"LOP B", "LOP R", "LOP T", "Fix to ship"};
+                              _("Fix: record it as a chart mark")};
+    const char* names[4] = {"LOP B", "LOP R", "LOP T", "Fix"};
     const int height = TouchLayout() ? lop::TouchSizesFor(ui).button : FromDIP(28);
     auto* row = new wxBoxSizer(wxHORIZONTAL);
     for (int i = 0; i < 4; ++i) {
@@ -752,7 +752,7 @@ void LopPanel::AddLopButtons(wxWindow* parent, wxSizer* body, int gap, double ui
     m_lop_buttons[3]->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
         ApplyLopFields();
         if (m_host) {
-            m_host->OnFixToShip();
+            m_host->OnFix();
         }
     });
 }
@@ -983,9 +983,9 @@ void LopPanel::ShowState(const LopPanelState& state) {
     }
     if (state.lop_serial != m_lop_serial) {
         m_lop_serial = state.lop_serial;
-        const wxString shown_tip = m_lop_state.fix_to_ship_tip;
+        const wxString shown_tip = m_lop_state.fix_tip;
         m_lop_state = state;
-        m_lop_state.fix_to_ship_tip = shown_tip;  // compared below
+        m_lop_state.fix_tip = shown_tip;  // compared below
         // Rows go and come after this event: a row's own button or field may
         // be the one that sent it.
         if (!m_rebuild_pending) {
@@ -999,13 +999,13 @@ void LopPanel::ShowState(const LopPanelState& state) {
             changed = true;
         }
     }
-    if (m_lop_buttons[3]->IsEnabled() != state.fix_to_ship_allowed) {
-        m_lop_buttons[3]->Enable(state.fix_to_ship_allowed);
+    if (m_lop_buttons[3]->IsEnabled() != state.fix_allowed) {
+        m_lop_buttons[3]->Enable(state.fix_allowed);
         changed = true;
     }
-    if (m_lop_state.fix_to_ship_tip != state.fix_to_ship_tip) {
-        m_lop_state.fix_to_ship_tip = state.fix_to_ship_tip;
-        m_lop_buttons[3]->SetToolTip(state.fix_to_ship_tip);
+    if (m_lop_state.fix_tip != state.fix_tip) {
+        m_lop_state.fix_tip = state.fix_tip;
+        m_lop_buttons[3]->SetToolTip(state.fix_tip);
     }
     if (state.focus_serial != m_focus_serial) {
         m_focus_serial = state.focus_serial;

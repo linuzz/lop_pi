@@ -64,7 +64,7 @@ public:
     void OnLopValue(int index, double value) override;
     void OnLopTime(int index, double time_s) override;
     void OnLopRemove(int index) override;
-    void OnFixToShip() override;
+    void OnFix() override;
     wxBitmap LopIcon(int which, int px) override;
 
     // Called once a second by the feed timer.
@@ -88,6 +88,8 @@ protected:
     void UpdateFix();
     lop::LatLon FixReference() const;
     void ClearLops();
+    // A permanent OpenCPN mark at the fix, named by its time (HHMM).
+    void RecordFixMark();
     bool HeadingFromSensor(double now) const;
     lop::Motion CurrentMotion(double now) const;
     static double NowSeconds();
@@ -120,6 +122,8 @@ protected:
     unsigned m_lop_focus_serial = 0;
     int m_lop_focus_row = -1;
     lop::Fix m_fix;
+    bool m_fix_icon_added = false;
+    wxBitmap m_fix_icon;  // kept: OpenCPN may hold the pointer
     PI_ColorScheme m_scheme = PI_GLOBAL_COLOR_SCHEME_DAY;
 
 private:

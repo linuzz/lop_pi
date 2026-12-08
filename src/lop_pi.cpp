@@ -185,7 +185,7 @@ int lop_pi::GetAPIVersionMajor() { return 1; }
 int lop_pi::GetAPIVersionMinor() { return 18; }
 int lop_pi::GetPlugInVersionMajor() { return 0; }
 int lop_pi::GetPlugInVersionMinor() { return 2; }
-int lop_pi::GetPlugInVersionPatch() { return 0; }
+int lop_pi::GetPlugInVersionPatch() { return 1; }
 int lop_pi::GetPlugInVersionPost() { return 0; }
 const char* lop_pi::GetPlugInVersionPre() { return ""; }
 const char* lop_pi::GetPlugInVersionBuild() { return ""; }
@@ -795,19 +795,76 @@ void lop_pi::OnLopRemove(int index) {
     OnStateChanged();
 }
 
-// ⌖→⛴: only while Override GPS is on (the plugin never turns it on); with it
-// off a fix is only drawn and listed, as a check on the GPS.
-void lop_pi::OnFixToShip() {
+// Fix (⌖): the fix is recorded as a mark, with Override GPS on or off
+// (owner, 2026-12-08). With Override on, own ship goes to the fix too and DR
+// runs on from it; the plugin never turns Override on.
+void lop_pi::OnFix() {
     m_lop_armed = false;
     m_lop_pressed = false;
     UpdateFix();
-    if (!m_override || m_fix.status != lop::FixStatus::Ok) {
+    if (m_fix.status != lop::FixStatus::Ok) {
         OnStateChanged();
         return;
     }
+    RecordFixMark();
     m_lops_used = true;
-    StartAtFix(m_fix.at, m_fix.time_s);
+    if (m_override) {
+        StartAtFix(m_fix.at, m_fix.time_s);
+    } else {
+        OnStateChanged();
+    }
     RefreshCanvases();
+}
+
+namespace {
+
+wxString LopSummary(const lop::Lop& line) {
+    switch (line.type) {
+        case lop::LopType::Bearing:
+            return wxString::Format(_("B %s"), wxString::FromCDouble(line.value, 1)) + wxString::FromUTF8("\xC2\xB0");
+        case lop::LopType::Range:
+            return wxString::Format(_("R %s NM"), wxString::FromCDouble(line.value, 2));
+        case lop::LopType::Transit:
+        default:
+            return _("T");
+    }
+}
+
+}  // namespace
+
+void lop_pi::RecordFixMark() {
+    const wxString key = "lop_fix";
+    if (!m_fix_icon_added) {
+        // The symbol, in the colour the fix is drawn in, registered once.
+        wxFileName file(wxFileName::GetTempDir(),
+                        wxString::Format("lop_%s_fixmark.svg", wxString::FromUTF8(LOP_VERSION)));
+        wxFile output(file.GetFullPath(), wxFile::write);
+        if (output.IsOpened()) {
+            const std::string svg = lop::FixMarkSvg("#B000B0");
+            output.Write(wxString::FromUTF8(svg.c_str(), svg.size()));
+            output.Close();
+            const unsigned int px = static_cast<unsigned int>(std::lround(24.0 * std::max(1.0, UiScale())));
+            m_fix_icon = GetBitmapFromSVGFile(file.GetFullPath(), px, px);
+            if (m_fix_icon.IsOk()) {
+                m_fix_icon_added = AddCustomWaypointIcon(&m_fix_icon, key, _("Manual fix"));
+            }
+        }
+    }
+    // Label HHMM (owner: the time shows on the mark), local PC time as on
+    // the LOP rows.
+    const wxString name = wxDateTime(static_cast<time_t>(m_fix.time_s)).Format("%H%M");
+    PlugIn_Waypoint_Ex waypoint(m_fix.at.lat, m_fix.at.lon, m_fix_icon_added ? key : wxString("circle"), name,
+                                GetNewGUID(), 1e9, true);
+    wxString description = _("Manual fix (LOP):");
+    for (const int index : {m_fix.first, m_fix.second}) {
+        if (index >= 0 && static_cast<size_t>(index) < m_lops.size()) {
+            description += " " + LopSummary(m_lops[index]);
+        }
+    }
+    waypoint.m_MarkDescription = description;
+    waypoint.IsNameVisible = true;
+    waypoint.IsVisible = true;
+    AddSingleWaypointEx(&waypoint, true);
 }
 
 wxBitmap lop_pi::LopIcon(int which, int px) {
@@ -931,9 +988,9 @@ LopPanelState lop_pi::PanelState() const {
                 break;
         }
     }
-    state.fix_to_ship_allowed = m_override && m_fix.status == lop::FixStatus::Ok;
-    state.fix_to_ship_tip = m_override ? _("Own ship to the fix: DR starts from the fix")
-                                       : _("Check Override GPS to use: own ship to the fix");
+    state.fix_allowed = m_fix.status == lop::FixStatus::Ok;
+    state.fix_tip = m_override ? _("Fix: record it as a chart mark; own ship and DR start from it")
+                               : _("Fix: record it as a chart mark; own ship stays on the GPS");
     return state;
 }
 

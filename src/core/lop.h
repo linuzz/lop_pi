@@ -47,10 +47,15 @@ enum class FixStatus { Ok, TooFewLops, Parallel, NoCrossing };
 struct Fix {
     FixStatus status = FixStatus::TooFewLops;
     LatLon at;
-    double time_s = 0;  // the later of the two LOP times
+    double time_s = 0;  // the later of the two LOP times (see FixFromLops)
+    int first = -1;     // indices in `lops` of the two LOPs used
+    int second = -1;
 };
 
-// Fix where the last two ready LOPs cross (methods 4-7, pp. 126-127). The
+// Fix where the last two ready LOPs cross (methods 4-7, pp. 126-127). Its
+// time is the later LOP time: with the usual order of observation (slowest
+// changing first) that is the fastest-changing LOP, the book's rule (p. 141;
+// the rule worked out from the geometry is for cycle 004). The
 // ship is on the observer's side of a bearing's object, so a crossing beyond
 // the object is dropped. Of two crossings (a range with a bearing or a range),
 // the one nearest `nearest_to` wins: the EP, or the screen centre with no EP

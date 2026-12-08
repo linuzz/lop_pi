@@ -5,6 +5,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions:
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-08
+
+### Changed
+
+- **Ship** is now **Fix** (`⌖`), enabled whenever there is a fix. Each tap
+  records the fix as a permanent chart mark: a dot in a circle, named with
+  the fix time as `HHMM` (always shown) and described by its LOPs. With
+  **Override GPS** checked, own ship also goes to the fix and DR runs on
+  from it; with it off, own ship stays on the GPS.
+
 ## [0.2.0] - 2026-12-08
 
 ### Added

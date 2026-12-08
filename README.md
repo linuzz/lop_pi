@@ -79,12 +79,15 @@ The **LOP** toolbar button opens the panel. The button stays checked while
   next, where the fix is, or why there is none.
 - Each LOP row shows its time, `⏱ hh:mm` from the PC clock; tap it and type
   `hh:mm` to change it. **✕** removes the LOP.
-- **Ship** (with **Override GPS** checked): own ship goes to the fix and DR
-  runs on from it. With **Override GPS** off, the fix is only drawn and
-  listed, as a check on the GPS.
+- **Fix** (`⌖`): records the fix as a chart mark, a dot in a circle named
+  with the fix time (`HHMM`, always shown), with its LOPs in the
+  description. The fix time is the latest LOP time: take the slowest-changing
+  LOPs first (Miguens Vol. I p. 141). With **Override GPS** checked, own ship
+  also goes to the fix and DR runs on from it; with it off, own ship stays
+  on the GPS. Marks are edited or deleted in the Route & Mark Manager.
 - Actions with **Override GPS** checked (digits not counted): two bearings
-  6 (toolbar, **B**, object, **B**, object, **Ship**); bearing and range of
-  one object 5 (toolbar, **B**, object, **R**, **Ship**).
+  6 (toolbar, **B**, object, **B**, object, **Fix**); bearing and range of
+  one object 5 (toolbar, **B**, object, **R**, **Fix**).
 - LOPs are cleared when the panel closes.
 
 While **Override GPS** is checked, a yellow frame and the label

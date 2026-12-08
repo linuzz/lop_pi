@@ -64,10 +64,19 @@ Buttons **B**, **R**, **T** (icon and short label, full name in the tooltip). Ta
 Where: `lop::Lop`, `lop::FixFromLops`, `lop::LopTrace` (`src/core/lop.cpp`); `LopPanel::AddLopButtons`, `LopPanel::RebuildLopRows` (`src/lop_panel.cpp`); `lop_pi::OnLopAdd`, `lop_pi::LopTap`, `lop_pi::DrawLops` (`src/lop_pi.cpp`); `lop::DrawLopsDC`, `lop::DrawLopsGL` (`src/overlay_draw.cpp`).
 
 <a id="v020-navio"></a>
-## 0.2.0 — own ship to the fix (in force)
+## 0.2.0 — own ship to the fix (superseded by [0.2.1, fix as a mark](#v021-marca))
 
 Request (2026-12-08, issue #3): "'set own ship from fix'"; one button, which also starts a new DR from the fix. Owner (2026-12-08, plan approval): the plugin never turns Override GPS on; with Override off, fixes are only recorded on screen as a check on the GPS.
 
 **Ship** (`⌖→⛴`) moves own ship to the fix and DR runs on from the fix time. Enabled only with a fix and with **Override GPS** checked.
 
 Where: `lop_pi::OnFixToShip`, `lop_pi::StartAtFix` (`src/lop_pi.cpp`).
+
+<a id="v021-marca"></a>
+## 0.2.1 — fix recorded as a mark (in force)
+
+Request (2026-12-08, issue #3): "I need manual position fixes even with override GPS off. these positions have to be recorded as marks with the manual position fix symbol"; "the mark has to record visibly the time of the position fix in HHMM format". Fix time: the latest LOP time (owner's "yes", 2026-12-08; the fastest-changing-LOP rule of p. 141 goes to cycle 004). Supersedes [0.2.0, own ship to the fix](#v020-navio), and the 0.2.0 rule that with Override off a fix is only shown on screen.
+
+**Fix** (`⌖`), enabled whenever there is a fix, records a permanent OpenCPN mark at the fix: a dot in a circle (no INT 1 or MSC.1/Circ.1609 symbol exists), named with the fix time as `HHMM`, name always shown, LOPs in the description. With **Override GPS** checked, own ship also goes to the fix and DR runs on from the fix time. The plugin never checks Override GPS.
+
+Where: `lop_pi::OnFix`, `lop_pi::RecordFixMark`, `lop_pi::StartAtFix` (`src/lop_pi.cpp`); `lop::FixMarkSvg` (`src/core/toolbar_icon.cpp`).

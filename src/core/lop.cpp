@@ -256,6 +256,8 @@ Fix FixFromLops(const std::vector<Lop>& lops, LatLon nearest_to) {
     fix.status = FixStatus::Ok;
     fix.at = plane.From(best);
     fix.time_s = std::max(last[0]->time_s, last[1]->time_s);
+    fix.first = static_cast<int>(last[0] - lops.data());
+    fix.second = static_cast<int>(last[1] - lops.data());
     return fix;
 }
 

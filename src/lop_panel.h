@@ -41,7 +41,8 @@ public:
     virtual void OnLopValue(int index, double value) = 0;
     virtual void OnLopTime(int index, double time_s) = 0;
     virtual void OnLopRemove(int index) = 0;
-    virtual void OnFixToShip() = 0;
+    // Fix: record the fix as a chart mark; with Override GPS, own ship too.
+    virtual void OnFix() = 0;
     // Button icon (a LopButton) at `px` square; may be invalid.
     virtual wxBitmap LopIcon(int which, int px) = 0;
 };
@@ -80,8 +81,8 @@ struct LopPanelState {
     std::vector<LopRowState> lops;
     unsigned lop_serial = 0;
     wxString lop_line;  // what to tap next, or the fix, or why there is none
-    bool fix_to_ship_allowed = false;
-    wxString fix_to_ship_tip;
+    bool fix_allowed = false;
+    wxString fix_tip;
     // Focus this row's value field when focus_serial changes (after the
     // object was tapped), so the navigator only types the number.
     int focus_row = -1;

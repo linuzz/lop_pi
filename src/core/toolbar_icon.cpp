@@ -52,15 +52,26 @@ const char* LopButtonPath(LopButton which) {
             // line the ship is on, below them.
             return "M13 6A3 3 0 1 1 19 6A3 3 0 1 1 13 6Z M13 15A3 3 0 1 1 19 15A3 3 0 1 1 13 15Z "
                    "M15 20H17V30H15Z";
-        case LopButton::FixToShip:
+        case LopButton::Fix:
         default:
-            // Fix mark (ring r 4.5-6.5 and a dot r 2 at 9, 16), arrow to
-            // the right.
-            return "M2.5 16A6.5 6.5 0 1 1 15.5 16A6.5 6.5 0 1 1 2.5 16Z "
-                   "M4.5 16A4.5 4.5 0 1 1 13.5 16A4.5 4.5 0 1 1 4.5 16Z "
-                   "M7 16A2 2 0 1 1 11 16A2 2 0 1 1 7 16Z "
-                   "M17 15H25V11L30.5 16L25 21V17H17Z";
+            return kFixMarkPath;
     }
+}
+
+// Ring r 9-12 and a dot r 3.5 round (16, 16).
+const char kFixMarkPath[] =
+    "M4 16A12 12 0 1 1 28 16A12 12 0 1 1 4 16Z M7 16A9 9 0 1 1 25 16A9 9 0 1 1 7 16Z "
+    "M12.5 16A3.5 3.5 0 1 1 19.5 16A3.5 3.5 0 1 1 12.5 16Z";
+
+std::string FixMarkSvg(const char* colour) {
+    std::string svg =
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\" viewBox=\"0 0 32 32\">"
+        "<path fill=\"";
+    svg += colour;
+    svg += "\" fill-rule=\"evenodd\" d=\"";
+    svg += kFixMarkPath;
+    svg += "\"/></svg>";
+    return svg;
 }
 
 std::string LopButtonSvg(LopButton which, const char* plate, const char* glyph) {

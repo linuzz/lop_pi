@@ -140,6 +140,9 @@ void EdgeCases() {
     // Fix time = the later LOP time.
     const lop::Fix fix = lop::FixFromLops({Bearing(c, 20, 1000), Bearing(d, 95, 1060)}, kShip);
     CHECK_NEAR(fix.time_s, 1060, 1e-9);
+    CHECK(fix.first == 0 && fix.second == 1);
+    const lop::Fix skipped = lop::FixFromLops({Bearing(c, 20), empty, Bearing(d, 95)}, kShip);
+    CHECK(skipped.first == 0 && skipped.second == 2);
 }
 
 void FarPlaces() {

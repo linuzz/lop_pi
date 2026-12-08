@@ -31,7 +31,7 @@ void RunIconTests() {
     }
     // LOP buttons: grey plate and glyph, the same nanosvg-safe rules.
     for (lop::LopButton which : {lop::LopButton::Bearing, lop::LopButton::Range, lop::LopButton::Transit,
-                                 lop::LopButton::FixToShip}) {
+                                 lop::LopButton::Fix}) {
         const std::string svg = lop::LopButtonSvg(which, "#282828", "#B4B4B4");
         CHECK(svg.find("fill=\"#282828\"") != std::string::npos);
         CHECK(svg.find("fill=\"#B4B4B4\"") != std::string::npos);
@@ -41,6 +41,14 @@ void RunIconTests() {
              {"stroke", "<text", "<style", "style=", "Gradient", "filter", "mask", "clipPath", "<use"}) {
             CHECK(svg.find(banned) == std::string::npos);
         }
+    }
+    // Chart mark for a fix: the symbol alone, no plate.
+    const std::string mark = lop::FixMarkSvg("#B000B0");
+    CHECK(mark.find("fill=\"#B000B0\"") != std::string::npos);
+    CHECK(mark.find("<rect") == std::string::npos);
+    CHECK(mark.find(lop::kFixMarkPath) != std::string::npos);
+    for (const char* banned : {"stroke", "<text", "<style", "style=", "Gradient", "filter", "mask", "clipPath", "<use"}) {
+        CHECK(mark.find(banned) == std::string::npos);
     }
     // The shipped SVGs are the same drawing as the one written at run time.
     CHECK(ReadData("toolbar.svg") == normal);
