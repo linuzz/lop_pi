@@ -1,17 +1,19 @@
 #pragma once
 
 #include "dr.h"
+#include "lop_panel.h"
 #include "ocpn_headers.h"
 #include "override_border.h"
 #include "priority_override.h"
 
+#include <map>
 #include <memory>
 
 #include <wx/font.h>
 
 class FeedTimer;
 
-class lop_pi : public opencpn_plugin_118 {
+class lop_pi : public opencpn_plugin_118, public LopHost {
 public:
     explicit lop_pi(void* plugin_manager);
     ~lop_pi() override;
@@ -42,6 +44,20 @@ public:
     bool RenderOverlayMultiCanvas(wxDC& dc, PlugIn_ViewPort* viewport, int canvas_index, int priority) override;
     bool RenderGLOverlayMultiCanvas(wxGLContext* context, PlugIn_ViewPort* viewport, int canvas_index,
                                     int priority) override;
+    bool MouseEventHook(wxMouseEvent& event) override;
+
+    // LopHost: what the panel asks.
+    bool OnOverride(bool on) override;
+    void OnStartFromGps() override;
+    void OnSetHereArmed(bool armed) override;
+    void OnTypedPosition(double lat, double lon) override;
+    void OnHeadingFromSensor(bool sensor) override;
+    void OnTypedHeading(double degrees) override;
+    void OnStw(double knots) override;
+    void OnSet(double degrees) override;
+    void OnDrift(double knots) override;
+    void OnPanelClosed() override;
+    double UiScale() const override;
 
     // Called once a second by the feed timer.
     void OnTick();
@@ -60,7 +76,7 @@ protected:
     lop::Motion CurrentMotion(double now) const;
     static double NowSeconds();
     void RefreshCanvases() const;
-    virtual void OnStateChanged() {}
+    void OnStateChanged();
 
     bool m_override = false;
     bool m_override_available = false;
@@ -71,6 +87,7 @@ protected:
     bool m_gps_valid = false;
     lop::LatLon m_gps;
     double m_gps_time = 0;
+    double m_override_off_time = -1e9;
     bool m_sensor_hdg_valid = false;
     double m_sensor_hdg = 0;
     double m_sensor_time = 0;
@@ -87,7 +104,14 @@ private:
     wxString BorderLabel() const;
     wxFont LabelFont() const;
 
+    void ShowPanel(bool show);
+    LopPanelState PanelState() const;
+
     bool m_locale_ready = false;
+    LopPanel* m_panel = nullptr;
+    bool m_set_here_armed = false;
+    bool m_set_here_pressed = false;
+    std::map<int, PlugIn_ViewPort> m_viewports;  // last viewport drawn, per canvas
     std::unique_ptr<FeedTimer> m_timer;
     lop::PriorityOverride m_priority;
 };

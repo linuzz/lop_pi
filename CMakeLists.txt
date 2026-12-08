@@ -104,6 +104,7 @@ if(LOP_BUILD_PLUGIN)
 
   set(LOP_PLUGIN_SOURCES
       src/lop_pi.cpp
+      src/lop_panel.cpp
       src/overlay_draw.cpp
       src/priority_override.cpp)
   if(WIN32)

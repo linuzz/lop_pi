@@ -23,3 +23,72 @@ msgstr "GPS SOBREPOSTO - ESTIMADA"
 
 msgid "GPS OVERRIDDEN - MANUAL"
 msgstr "GPS SOBREPOSTO - MANUAL"
+
+msgid "Override GPS"
+msgstr "Sobrepor GPS"
+
+msgid "Own ship follows this plugin, not the GPS, while checked."
+msgstr "O próprio navio segue este plugin, e não o GPS, enquanto marcado."
+
+msgid "Start from GPS"
+msgstr "Partir do GPS"
+
+msgid "Set here"
+msgstr "Marcar aqui"
+
+msgid "Tap the chart"
+msgstr "Toque na carta"
+
+msgid "Lat"
+msgstr "Lat"
+
+msgid "Lon"
+msgstr "Lon"
+
+msgid "Start at this position"
+msgstr "Partir desta posição"
+
+msgid "Heading from sensor"
+msgstr "Proa da agulha"
+
+msgid "HDG (°)"
+msgstr "Proa (°)"
+
+msgid "STW (kn)"
+msgstr "Vel. na superfície (nós)"
+
+msgid "Set (°)"
+msgstr "Rumo da corrente (°)"
+
+msgid "Drift (kn)"
+msgstr "Vel. da corrente (nós)"
+
+msgid "This OpenCPN cannot give the plugin priority over the GPS (needs OpenCPN 5.12 or later)."
+msgstr "Este OpenCPN não deixa o plugin passar à frente do GPS (requer OpenCPN 5.12 ou mais novo)."
+
+msgid "No position yet: wait for the GPS, tap Set here or type a position."
+msgstr "Sem posição: aguarde o GPS, toque em Marcar aqui ou digite uma posição."
+
+msgid "DR position: %s"
+msgstr "Posição estimada: %s"
+
+msgid "DR from GPS, %d min ago"
+msgstr "Estimada a partir do GPS, há %d min"
+
+msgid "DR from chart point, %d min ago"
+msgstr "Estimada a partir de ponto na carta, há %d min"
+
+msgid "DR from typed position, %d min ago"
+msgstr "Estimada a partir de posição digitada, há %d min"
+
+msgid "No DR start point"
+msgstr "Sem ponto de partida da estimada"
+
+msgid "Heading: sensor %s"
+msgstr "Proa: agulha %s"
+
+msgid "Heading: typed %s (sensor missing or stale)"
+msgstr "Proa: digitada %s (agulha ausente ou parada)"
+
+msgid "Heading: typed %s"
+msgstr "Proa: digitada %s"

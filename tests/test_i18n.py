@@ -111,6 +111,13 @@ def main() -> int:
     for msgid, msgstr in catalog.items():
         if "Override GPS" in msgid:
             require("Sobrepor GPS" in msgstr, f"Override GPS traduzido de outro jeito em {msgid[:80]!r}")
+    # wxString::Format placeholders survive the translation.
+    for msgid, msgstr in catalog.items():
+        for token in ("%s", "%d"):
+            require(msgid.count(token) == msgstr.count(token), f"{token} perdido em {msgid[:80]!r}")
+    require(translated("Set here") == "Marcar aqui", "Marcar aqui (citado na dica)")
+    require("Marcar aqui" in translated("No position yet: wait for the GPS, tap Set here or type a position."),
+            "a dica cita o botão com outro nome")
 
     pi = (ROOT / "src" / "lop_pi.cpp").read_text(encoding="utf-8")
     require("AddLocaleCatalog" in pi and CATALOG in (ROOT / "src" / "lop_i18n.h").read_text(encoding="utf-8"),
