@@ -616,7 +616,7 @@ LopSizes LopSizesFor(double scale) {
 // A point far off the canvas (a line projected past the chart edge) is
 // left out rather than drawn with a huge coordinate.
 bool Usable(const LopPx& p) {
-    return std::isfinite(p.x) && std::isfinite(p.y) && std::fabs(p.x) < 20000 && std::fabs(p.y) < 20000;
+    return std::isfinite(p.x) && std::isfinite(p.y) && std::fabs(p.x) < 1e6 && std::fabs(p.y) < 1e6;
 }
 
 // Triangles (three points each) for every shape, shared by the GL paths:

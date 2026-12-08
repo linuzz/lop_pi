@@ -810,18 +810,20 @@ void LopPanel::RebuildLopRows() {
                 Flag(field, !ok && !field->GetValue().empty());
                 RequestTouchRepaint();
             });
-            field->Bind(wxEVT_TEXT_ENTER, [this, i, field, is_time](wxCommandEvent&) {
+            field->Bind(wxEVT_TEXT_ENTER, [this, i, is_time](wxCommandEvent&) {
                 if (is_time) {
                     ApplyLopTime(i);
                 } else {
                     ApplyLopValue(i);
                 }
                 if (TouchLayout()) {
-                    CallAfter([this, field] {
-                        if (!m_rebuilding) {
-                            HideSoftKeyboard(field);
-                            RequestTouchRepaint();
+                    // The row may be gone by then: look the field up again.
+                    CallAfter([this, i, is_time] {
+                        if (m_rebuilding || m_rebuild_pending || i >= m_lop_rows.size()) {
+                            return;
                         }
+                        HideSoftKeyboard(is_time ? m_lop_rows[i].time : m_lop_rows[i].value);
+                        RequestTouchRepaint();
                     });
                 }
             });
@@ -836,7 +838,7 @@ void LopPanel::RebuildLopRows() {
             PrepareField(field);
         }
         remove->Bind(wxEVT_BUTTON, [this, i](wxCommandEvent&) {
-            if (m_host && !m_rebuilding) {
+            if (m_host && !m_rebuilding && !m_rebuild_pending) {
                 m_host->OnLopRemove(static_cast<int>(i));
             }
         });
@@ -895,7 +897,8 @@ bool LopPanel::FillLopRows() {
 }
 
 void LopPanel::ApplyLopValue(size_t index) {
-    if (!m_host || m_rebuilding || index >= m_lop_rows.size() || !m_lop_rows[index].value) {
+    // Rows waiting for a rebuild may no longer match the LOPs.
+    if (!m_host || m_rebuilding || m_rebuild_pending || index >= m_lop_rows.size() || !m_lop_rows[index].value) {
         return;
     }
     LopRow& row = m_lop_rows[index];
@@ -910,7 +913,7 @@ void LopPanel::ApplyLopValue(size_t index) {
 }
 
 void LopPanel::ApplyLopTime(size_t index) {
-    if (!m_host || m_rebuilding || index >= m_lop_rows.size()) {
+    if (!m_host || m_rebuilding || m_rebuild_pending || index >= m_lop_rows.size()) {
         return;
     }
     LopRow& row = m_lop_rows[index];
@@ -980,7 +983,9 @@ void LopPanel::ShowState(const LopPanelState& state) {
     }
     if (state.lop_serial != m_lop_serial) {
         m_lop_serial = state.lop_serial;
+        const wxString shown_tip = m_lop_state.fix_to_ship_tip;
         m_lop_state = state;
+        m_lop_state.fix_to_ship_tip = shown_tip;  // compared below
         // Rows go and come after this event: a row's own button or field may
         // be the one that sent it.
         if (!m_rebuild_pending) {

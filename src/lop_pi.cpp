@@ -9,6 +9,7 @@
 #include <wx/fileconf.h>
 #include <wx/file.h>
 #include <wx/filename.h>
+#include <wx/geometry.h>
 #include <wx/image.h>
 #include <wx/settings.h>
 #include <wx/time.h>
@@ -457,14 +458,16 @@ bool lop_pi::DrawLops(wxDC* dc, PlugIn_ViewPort* viewport, int canvas_index) {
         GetDoubleCanvasPixLL(viewport, &p, at.lat, at.lon);
         return lop::LopPx{p.m_x, p.m_y};
     };
-    // Lines long enough to cross the screen.
-    double length_nm = 20;
+    // Lines long enough to cross the screen from wherever their object is.
+    double screen_nm = 20;
     if (viewport->view_scale_ppm > 0) {
-        length_nm = std::hypot(viewport->pix_width, viewport->pix_height) / viewport->view_scale_ppm / 1852.0;
+        screen_nm = std::hypot(viewport->pix_width, viewport->pix_height) / viewport->view_scale_ppm / 1852.0;
     }
-    length_nm = std::max(0.5, std::min(500.0, length_nm));
+    const lop::LatLon centre{viewport->clat, viewport->clon};
     lop::LopOverlay overlay;
     for (const lop::Lop& line : m_lops) {
+        const double to_centre = line.has_object ? lop::RhumbInverse(line.object, centre).distance_nm : 0.0;
+        const double length_nm = std::max(0.5, std::min(1000.0, screen_nm + to_centre));
         const std::vector<lop::LatLon> trace = lop::LopTrace(line, length_nm);
         if (!trace.empty()) {
             std::vector<lop::LopPx> px;
@@ -723,7 +726,10 @@ void lop_pi::OnLopAdd(int type) {
         m_lops.clear();
         m_lops_used = false;
     }
-    if (!m_lops.empty() && !m_lops.back().has_object) {
+    // An unfinished last LOP (no object, or a transit with one mark) is
+    // replaced.
+    if (!m_lops.empty() && (!m_lops.back().has_object ||
+                            (m_lops.back().type == lop::LopType::Transit && !m_lops.back().has_object2))) {
         m_lops.pop_back();
     }
     constexpr size_t kMaxLops = 8;
@@ -809,8 +815,9 @@ wxBitmap lop_pi::LopIcon(int which, int px) {
         return wxBitmap();
     }
     const ToolbarPalette palette = PaletteFor(m_scheme);
-    const wxString name = wxString::Format("lop_%s_button%d_%s.svg", wxString::FromUTF8(LOP_VERSION), which,
-                                           wxString::FromUTF8(palette.infix));
+    // The size is in the name too: OpenCPN caches the bitmap by file path.
+    const wxString name = wxString::Format("lop_%s_button%d_%s%d.svg", wxString::FromUTF8(LOP_VERSION), which,
+                                           wxString::FromUTF8(palette.infix), px);
     wxFileName file(wxFileName::GetTempDir(), name);
     wxFile output(file.GetFullPath(), wxFile::write);
     if (!output.IsOpened()) {
