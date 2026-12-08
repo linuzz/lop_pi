@@ -1,7 +1,7 @@
 # Portuguese (Brazil) translation for lop_pi.
 #
 msgid ""
-msgstr "Project-Id-Version: lop_pi 0.1.2\nReport-Msgid-Bugs-To: \nPOT-Creation-Date: 2026-12-08 00:00+0000\nPO-Revision-Date: 2026-12-08 00:00+0000\nLast-Translator: LOP\nLanguage-Team: Portuguese (Brazil)\nLanguage: pt_BR\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\nPlural-Forms: nplurals=2; plural=(n > 1);\n"
+msgstr "Project-Id-Version: lop_pi 0.2.0\nReport-Msgid-Bugs-To: \nPOT-Creation-Date: 2026-12-08 00:00+0000\nPO-Revision-Date: 2026-12-08 00:00+0000\nLast-Translator: LOP\nLanguage-Team: Portuguese (Brazil)\nLanguage: pt_BR\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\nPlural-Forms: nplurals=2; plural=(n > 1);\n"
 
 msgid "LOP"
 msgstr "LOP"
@@ -36,8 +36,8 @@ msgstr "Partir do GPS"
 msgid "Set here"
 msgstr "Marcar aqui"
 
-msgid "Tap the chart"
-msgstr "Toque na carta"
+msgid "Tap chart"
+msgstr "Toque a carta"
 
 msgid "Lat"
 msgstr "Lat"
@@ -92,3 +92,75 @@ msgstr "Proa: digitada %s (agulha ausente ou parada)"
 
 msgid "Heading: typed %s"
 msgstr "Proa: digitada %s"
+
+msgid "B"
+msgstr "M"
+
+msgid "R"
+msgstr "D"
+
+msgid "T"
+msgstr "A"
+
+msgid "Ship"
+msgstr "Navio"
+
+msgid "Bearing: tap the object on the chart, then type the bearing"
+msgstr "Marcação: toque o objeto na carta e digite a marcação"
+
+msgid "Range: tap the object (or keep the last one), then type the range in NM"
+msgstr "Distância: toque o objeto (ou mantenha o último) e digite a distância em milhas"
+
+msgid "Transit: tap the two marks in line on the chart"
+msgstr "Alinhamento: toque as duas marcas alinhadas na carta"
+
+msgid "Own ship to the fix: DR starts from the fix"
+msgstr "Navio na posição: a estimada parte da posição"
+
+msgid "Check Override GPS to use: own ship to the fix"
+msgstr "Marque Sobrepor GPS para usar: navio na posição"
+
+msgid "marks"
+msgstr "marcas"
+
+msgid "bearing °"
+msgstr "marcação °"
+
+msgid "range NM"
+msgstr "distância M"
+
+msgid "Time of this LOP (PC clock); tap to type hh:mm"
+msgstr "Hora desta LDP (relógio do PC); toque para digitar hh:mm"
+
+msgid "Remove this LOP"
+msgstr "Remover esta LDP"
+
+msgid "DR from fix, %d min ago"
+msgstr "Estimada da posição, há %d min"
+
+msgid "Tap the chart for another object, or type the value"
+msgstr "Toque a carta para outro objeto, ou digite o valor"
+
+msgid "Tap the object on the chart"
+msgstr "Toque o objeto na carta"
+
+msgid "Tap the first mark on the chart"
+msgstr "Toque a primeira marca na carta"
+
+msgid "Both marks on one point: tap the second mark again"
+msgstr "As duas marcas no mesmo ponto: toque a segunda marca de novo"
+
+msgid "Tap the second mark on the chart"
+msgstr "Toque a segunda marca na carta"
+
+msgid "Fix %s at %s"
+msgstr "Posição %s às %s"
+
+msgid "No crossing: lines nearly parallel"
+msgstr "Sem cruzamento: linhas quase paralelas"
+
+msgid "No crossing"
+msgstr "Sem cruzamento"
+
+msgid "One LOP: add another for a fix"
+msgstr "Uma LDP: acrescente outra para a posição"
