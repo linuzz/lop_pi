@@ -164,8 +164,12 @@ bool lop_pi::DeInit() {
     SetOverride(false);
     SaveConfig();
     if (m_panel) {
-        m_panel->AllowDestroy();
-        m_panel->Destroy();
+        // Deleted now, not with Destroy(): Destroy() only queues the delete
+        // for the next idle time, and when the plugin is updated OpenCPN
+        // unloads this library first, so the queued delete ran code that
+        // was gone and OpenCPN crashed (owner, Win32 and Android).
+        m_panel->Hide();
+        delete m_panel;
         m_panel = nullptr;
     }
     if (m_tool_id >= 0) {

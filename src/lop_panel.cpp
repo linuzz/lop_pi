@@ -546,6 +546,10 @@ LopPanel::LopPanel(wxWindow* parent, LopHost* host, const LopPanelValues& values
 }
 
 LopPanel::~LopPanel() {
+    // The plugin deletes the panel at once on unload. Nothing may call back
+    // into the plugin from here on, and the fields go first, while this
+    // panel's members (which their handlers use) still exist.
+    m_host = nullptr;
     m_repaint_timer.Stop();
     if (m_disconnect_keyboard) {
         m_disconnect_keyboard();
@@ -553,6 +557,7 @@ LopPanel::~LopPanel() {
     if (m_touch_filter) {
         wxEvtHandler::RemoveFilter(m_touch_filter.get());
     }
+    DestroyChildren();
 }
 
 void LopPanel::OnClose(wxCloseEvent& event) {
@@ -581,9 +586,11 @@ void LopPanel::Flag(wxTextCtrl* field, bool bad) {
 // "270") must not move own ship. The last valid value stays in force.
 void LopPanel::AddNumberBindings(NumberField& number) {
     NumberField* n = &number;
-    number.field->Bind(wxEVT_TEXT, [n](wxCommandEvent&) {
+    number.field->Bind(wxEVT_TEXT, [this, n](wxCommandEvent&) {
         double value = 0;
         Flag(n->field, !ParseNumber(*n, value));
+        // Android shows a typed digit only after a redraw.
+        RequestTouchRepaint();
     });
     number.field->Bind(wxEVT_TEXT_ENTER, [this, n](wxCommandEvent&) {
         ApplyNumber(*n);
@@ -606,6 +613,9 @@ bool LopPanel::ParseNumber(const NumberField& number, double& value) {
 }
 
 void LopPanel::ApplyNumber(NumberField& number) {
+    if (!m_host) {
+        return;
+    }
     double value = 0;
     const bool ok = ParseNumber(number, value);
     Flag(number.field, !ok);
