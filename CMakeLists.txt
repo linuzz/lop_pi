@@ -118,6 +118,7 @@ if(LOP_BUILD_PLUGIN)
                              "${CMAKE_CURRENT_SOURCE_DIR}/libs/opencpn-api")
   if(ANDROID)
     target_include_directories(lop_pi BEFORE PRIVATE
+                               "${CMAKE_CURRENT_SOURCE_DIR}/android/qt_stubs"
                                "${_wx_setup_dir}"
                                "${_android_root}/wxWidgets/include"
                                "${_qt_base}/include"

@@ -42,15 +42,7 @@
 #include <QtCore/QObject>
 #include <QtCore/QString>
 #include <QtGui/QGuiApplication>
-// The Android Qt that CI builds against lacks the math3d sources that
-// qvector2d.h forwards to (run 48202767001); qevent.h only names QVector2D
-// in declarations, so a declaration stands in for that header.
-#if !defined(QVECTOR2D_H)
-#define QVECTOR2D_H
-QT_BEGIN_NAMESPACE
-class QVector2D;
-QT_END_NAMESPACE
-#endif
+// Needs android/qt_stubs/QtGui/qvector2d.h on the Android build (see there).
 #include <QtGui/QInputMethodEvent>
 #include <QtGui/QInputMethod>
 #include <QtWidgets/QAbstractScrollArea>
