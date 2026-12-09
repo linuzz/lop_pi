@@ -168,9 +168,6 @@ msgstr "Posição: registra como marca na carta; o navio e a estimada partem del
 msgid "Fix: record it as a chart mark; own ship stays on the GPS"
 msgstr "Posição: registra como marca na carta; o navio continua no GPS"
 
-msgid "Manual fix"
-msgstr "Posição manual"
-
 msgid "Manual fix (LOP):"
 msgstr "Posição manual (LDP):"
 

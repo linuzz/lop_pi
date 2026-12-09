@@ -83,6 +83,9 @@ Request (2026-12-08, issue #3): "I need manual position fixes even with override
 
 Where: `lop_pi::OnFix`, `lop_pi::RecordFixMark`, `lop_pi::StartAtFix` (`src/lop_pi.cpp`); `lop::FixMarkSvg` (`src/core/toolbar_icon.cpp`).
 
+Changes:
+- 2026-12-08, 0.2.5 (issue #3): `lop_pi::RecordFixMark` uses OpenCPN's own **circle** mark icon; the plugin no longer registers its own fix symbol (`lop::FixMarkSvg` stays for the **Fix** tile's tests). His words: "also the mark used for the position fix, should be the \"circle\" it is already available in original OpenCPN" (cycle 002, 04).
+
 <a id="v022-blocos"></a>
 ## 0.2.2 — LOP buttons as NavTools tiles (in force)
 

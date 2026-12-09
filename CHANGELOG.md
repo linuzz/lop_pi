@@ -17,6 +17,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions:
   showed them, its value stayed empty). Keyboard predictions are off for
   number fields.
 
+### Changed
+
+- The fix mark uses OpenCPN's own **circle** mark icon instead of the
+  plugin's dot-in-a-circle symbol.
+
 ## [0.2.4] - 2026-12-08
 
 ### Fixed

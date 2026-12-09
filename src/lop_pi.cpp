@@ -842,28 +842,13 @@ void lop_pi::RecordFixMark() {
     }
     m_fix_recorded = true;
     m_recorded_fix = m_fix;
-    const wxString key = "lop_fix";
-    if (!m_fix_icon_added) {
-        // The symbol, in the colour the fix is drawn in, registered once.
-        wxFileName file(wxFileName::GetTempDir(),
-                        wxString::Format("lop_%s_fixmark.svg", wxString::FromUTF8(LOP_VERSION)));
-        wxFile output(file.GetFullPath(), wxFile::write);
-        if (output.IsOpened()) {
-            const std::string svg = lop::FixMarkSvg("#B000B0");
-            output.Write(wxString::FromUTF8(svg.c_str(), svg.size()));
-            output.Close();
-            const unsigned int px = static_cast<unsigned int>(std::lround(24.0 * std::max(1.0, UiScale())));
-            m_fix_icon = GetBitmapFromSVGFile(file.GetFullPath(), px, px);
-            if (m_fix_icon.IsOk()) {
-                m_fix_icon_added = AddCustomWaypointIcon(&m_fix_icon, key, _("Manual fix"));
-            }
-        }
-    }
     // Label HHMM (owner: the time shows on the mark), local PC time as on
     // the LOP rows.
     const wxString name = wxDateTime(static_cast<time_t>(m_fix.time_s)).Format("%H%M");
-    PlugIn_Waypoint_Ex waypoint(m_fix.at.lat, m_fix.at.lon, m_fix_icon_added ? key : wxString("circle"), name,
-                                GetNewGUID(), 1e9, true);
+    // OpenCPN's own "circle" mark (owner, 2026-12-08: "the mark used for the
+    // position fix, should be the \"circle\" it is already available in
+    // original OpenCPN").
+    PlugIn_Waypoint_Ex waypoint(m_fix.at.lat, m_fix.at.lon, wxString("circle"), name, GetNewGUID(), 1e9, true);
     wxString description = _("Manual fix (LOP):");
     for (const int index : {m_fix.first, m_fix.second}) {
         if (index >= 0 && static_cast<size_t>(index) < m_lops.size()) {
