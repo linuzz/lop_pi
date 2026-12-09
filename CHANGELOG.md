@@ -5,6 +5,25 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions:
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-09
+
+### Added
+
+- Current from the fix: after **Fix**, the panel shows the set, drift and
+  run the fix reveals against the EP; **Use** puts them in Set and Drift.
+  Not offered for runs under 10 min, drift over 10 kn or a fix outside the
+  DR run.
+- GPS check: with **Override GPS** off, a fix also shows the distance and
+  bearing from the GPS position to the fix.
+- README: "Chart marks" section (INT 1 and MSC.1/Circ.1609 have no symbol
+  for a plotted fix, EP, DR or LOP).
+
+### Fixed
+
+- README menu names now match OpenCPN 5.12.4: **Settings...**, **Update
+  Plugin Catalog: custom**, **Install...**, **Adjust Nav data
+  priorities...**.
+
 ## [0.2.6] - 2026-12-09
 
 ### Fixed

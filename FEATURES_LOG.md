@@ -108,3 +108,12 @@ Where: `LopIconButton`, `LopPanel::AddLopButtons`, `LopPanel::FitTouchWidths` (`
 Changes:
 - 2026-12-08, 0.2.3 (issue #3): `LopIconButton` shows hover and press. The frame's edge turns the highlight colour at double width, and a pressed icon is drawn 25% darker. Before, only the fill behind the opaque icon changed, so nothing showed. His words: "1.ok", answering "Authorize the two core changes (LopIconButton hover/press; panel width from real client width)?" (cycle 002, 04).
 - 2026-12-08, 0.2.3 (issue #3): on touch, `LopPanel::KeepInsideWorkArea` narrows the width the tiles share to the scroll window's real client width when that is less than the estimate. On the phone the Fix tile and each LOP row's ✕ ran under the scroll bar. 0.2.4: the room is measured through Qt (scroll area width less its bar, at most the viewport) and checked again on each resize (`LopPanel::NarrowToScrollRoom`), because wxQt's client size still counted the bar. 0.2.5: the 0.2.4 log showed wx laying the content out over 1078 px for a 934 px viewport, so the bar's width is kept free by a spacer on the right (`m_bar_pad`). This is the same authorized change, made to work. His words: "1.ok", answering "Authorize the two core changes (LopIconButton hover/press; panel width from real client width)?" (cycle 002, 04).
+
+<a id="v030-corrente"></a>
+## 0.3.0 — current from the fix, GPS check (in force)
+
+Request (2026-12-08): "estimate based on the current speed and drift (calculated by last position records or by manual input [...])"; scope of cycle 003 carried from 002 (issue #5). Total current, not the residual: owner, 2026-12-09, "Total, approve plan".
+
+After a new **Fix**, the panel shows the total current the fix reveals: the EP for the fix time (DR with the set and drift in force, taken back from now along the ground vector) against the fix, over the run since DR started, plus the set and drift in force (Miguens Vol. I pp. 135-136, 159-165). **Use** puts it in Set and Drift; nothing changes without the tap. Not offered (grey, with the reason): run under 10 min, drift over 10 kn, fix time outside the DR run, no DR. With **Override GPS** off and a GPS fix at most 5 s old, the panel also shows the GPS position (taken back to the fix time by its COG/SOG) to the fix, distance and bearing.
+
+Where: `lop::CurrentFromFix` (`src/core/current_fix.cpp`); `lop_pi::CaptureCurrent`, `lop_pi::CaptureGpsCheck`, `lop_pi::OnCurrentUsed` (`src/lop_pi.cpp`); `LopPanel::UseCurrent` (`src/lop_panel.cpp`).
