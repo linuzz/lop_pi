@@ -20,7 +20,9 @@ void DrawOverrideGL(int width, int height, int thickness, ChartScheme scheme, co
 
 // Lines of position and the fix, in canvas pixels. Lines are polylines;
 // marks are tapped objects; the fix is a dot in a circle (a plotting
-// convention, Bowditch; the INT 1 deck is checked in cycle 003).
+// convention, Bowditch). Checked in 0.3.0: INT 1 (Carta 12.000, 5th ed.
+// 2022) and MSC.1/Circ.1609 have no symbol for a fix, EP, DR or plotted LOP
+// (README "Chart marks"), so these stay as they are.
 struct LopPx {
     double x = 0;
     double y = 0;
