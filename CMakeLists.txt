@@ -32,7 +32,7 @@ set(LOP_PKG_VERSION "${PROJECT_VERSION}${LOP_VERSION_SUFFIX}")
 
 find_package(Python3 COMPONENTS Interpreter REQUIRED)
 
-add_library(lop_core STATIC src/core/toolbar_icon.cpp src/core/dr.cpp src/core/nmea_out.cpp src/core/priority_maps.cpp src/core/lop.cpp)
+add_library(lop_core STATIC src/core/toolbar_icon.cpp src/core/dr.cpp src/core/nmea_out.cpp src/core/priority_maps.cpp src/core/lop.cpp src/core/current_fix.cpp)
 target_include_directories(lop_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src/core")
 if(MSVC)
   target_compile_options(lop_core PRIVATE /utf-8 /W4 /EHsc)
@@ -42,7 +42,7 @@ endif()
 
 if(LOP_BUILD_TESTS)
   enable_testing()
-  add_executable(lop_tests tests/test_main.cpp tests/test_icon.cpp tests/test_dr.cpp tests/test_nmea.cpp tests/test_override.cpp tests/test_lop.cpp)
+  add_executable(lop_tests tests/test_main.cpp tests/test_icon.cpp tests/test_dr.cpp tests/test_nmea.cpp tests/test_override.cpp tests/test_lop.cpp tests/test_current_fix.cpp)
   target_link_libraries(lop_tests PRIVATE lop_core)
   target_compile_definitions(lop_tests PRIVATE LOP_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
   if(MSVC)
