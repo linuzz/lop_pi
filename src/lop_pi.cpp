@@ -276,6 +276,9 @@ void lop_pi::SetColorScheme(PI_ColorScheme scheme) {
             SetToolbarToolBitmapsSVG(m_tool_id, icons.normal, icons.rollover, icons.toggled);
         }
     }
+    if (m_panel) {
+        m_panel->RestyleIcons();  // LOP tiles follow day, dusk and night
+    }
     RefreshCanvases();
 }
 
@@ -871,6 +874,13 @@ void lop_pi::RecordFixMark() {
     waypoint.IsNameVisible = true;
     waypoint.IsVisible = true;
     AddSingleWaypointEx(&waypoint, true);
+}
+
+// OpenCPN draws its toolbar icons at 32 px times its GUI tool scale.
+int lop_pi::ToolIconPx() const {
+    const double factor = GetOCPNGUIToolScaleFactor_PlugIn();
+    const double scale = std::isfinite(factor) && factor > 0 ? factor : 1.0;
+    return std::max(16, static_cast<int>(std::lround(32.0 * scale)));
 }
 
 wxBitmap lop_pi::LopIcon(int which, int px) {

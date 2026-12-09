@@ -14,6 +14,7 @@
 class wxButton;
 class wxCheckBox;
 class wxFlexGridSizer;
+class LopIconButton;
 class wxEventFilter;
 class wxScrolledWindow;
 class wxStaticText;
@@ -45,6 +46,8 @@ public:
     virtual void OnFix() = 0;
     // Button icon (a LopButton) at `px` square; may be invalid.
     virtual wxBitmap LopIcon(int which, int px) = 0;
+    // Side of OpenCPN's own toolbar icons in pixels (touch tile size).
+    virtual int ToolIconPx() const = 0;
 };
 
 struct LopRowState {
@@ -97,6 +100,7 @@ public:
     void ShowState(const LopPanelState& state);
     void AllowDestroy() { m_allow_destroy = true; }
     void KeepInsideWorkArea();
+    void RestyleIcons();  // colour scheme changed
 
 private:
     void OnClose(wxCloseEvent& event);
@@ -129,6 +133,7 @@ private:
     void ApplyLopValue(size_t index);
     void ApplyLopTime(size_t index);
     void ApplyLopFields();
+    void FitTouchWidths();  // touch: rows sized from the panel width
 
     LopHost* m_host = nullptr;
     bool m_allow_destroy = false;
@@ -150,7 +155,7 @@ private:
     wxStaticText* m_heading = nullptr;
     bool m_set_here_armed = false;
     unsigned m_start_serial = 0;
-    wxButton* m_lop_buttons[4] = {nullptr, nullptr, nullptr, nullptr};  // B R T, ship
+    LopIconButton* m_lop_buttons[4] = {nullptr, nullptr, nullptr, nullptr};  // B R T Fix
     wxFlexGridSizer* m_lop_grid = nullptr;
     wxStaticText* m_lop_line = nullptr;
     std::vector<LopRow> m_lop_rows;

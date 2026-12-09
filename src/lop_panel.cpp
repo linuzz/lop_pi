@@ -2,6 +2,7 @@
 
 #include "display_scale.h"
 #include "dr.h"
+#include "icon_button_layout.h"
 #include "lop.h"
 #include "toolbar_icon.h"
 #include "touch_input.h"
@@ -18,10 +19,14 @@
 #include <wx/checkbox.h>
 #include <wx/control.h>
 #include <wx/datetime.h>
+#include <wx/dcbuffer.h>
+#include <wx/dcclient.h>
 #include <wx/display.h>
 #include <wx/eventfilter.h>
+#include <wx/image.h>
 #include <wx/log.h>
 #include <wx/panel.h>
+#include <wx/renderer.h>
 #include <wx/scrolwin.h>
 #include <wx/settings.h>
 #include <wx/sizer.h>
@@ -348,6 +353,245 @@ private:
 };
 }  // namespace
 
+// B, R, T and Fix as NavTools tiles (its ModeIconButton, brand rules of
+// NavTools cycles 004-005): a frame with rounded corners that the icon fills
+// to the edge, the caption under the frame, all in one control so a tap on
+// the caption counts too on Android. A click sends wxEVT_BUTTON. Disabled:
+// the icon is greyed and the caption is grey text.
+class LopIconButton : public wxControl {
+public:
+    using IconSource = std::function<wxBitmap(int side)>;
+
+    LopIconButton(wxWindow* parent, const wxString& caption, IconSource icon)
+        : wxControl(parent, wxID_ANY, wxDefaultPosition, wxDefaultSize,
+                    wxBORDER_NONE | wxWANTS_CHARS | wxFULL_REPAINT_ON_RESIZE),
+          m_caption(caption),
+          m_icon_source(std::move(icon)) {
+        SetBackgroundStyle(wxBG_STYLE_PAINT);
+        Bind(wxEVT_PAINT, &LopIconButton::OnPaint, this);
+        Bind(wxEVT_ERASE_BACKGROUND, [](wxEraseEvent&) {});
+        Bind(wxEVT_LEFT_DOWN, &LopIconButton::OnLeftDown, this);
+        Bind(wxEVT_LEFT_DCLICK, &LopIconButton::OnLeftDown, this);
+        Bind(wxEVT_LEFT_UP, &LopIconButton::OnLeftUp, this);
+        Bind(wxEVT_ENTER_WINDOW, [this](wxMouseEvent& event) {
+            event.Skip();
+            m_hover = true;
+            Refresh();
+        });
+        Bind(wxEVT_LEAVE_WINDOW, [this](wxMouseEvent& event) {
+            event.Skip();
+            m_hover = false;
+            Refresh();
+        });
+        Bind(wxEVT_KEY_DOWN, &LopIconButton::OnKeyDown, this);
+        Bind(wxEVT_SET_FOCUS, [this](wxFocusEvent& event) {
+            Refresh();
+            event.Skip();
+        });
+        Bind(wxEVT_KILL_FOCUS, [this](wxFocusEvent& event) {
+            Refresh();
+            event.Skip();
+        });
+        Bind(wxEVT_MOUSE_CAPTURE_LOST, [this](wxMouseCaptureLostEvent&) {
+            m_armed = false;
+            Refresh();
+        });
+    }
+
+    // Side of the icon frame in pixels: 48 DIP on desktop (as NavTools); on
+    // touch the panel passes the size of OpenCPN's own toolbar icons.
+    void SetFrameSide(int side) {
+        m_frame_side = side;
+        InvalidateBestSize();
+        Refresh();
+    }
+
+    // New colour scheme: icons are drawn again.
+    void Restyle() {
+        m_cache.clear();
+        Refresh();
+    }
+
+    bool Enable(bool enable = true) override {
+        const bool changed = wxControl::Enable(enable);
+        if (changed) {
+            Refresh();
+        }
+        return changed;
+    }
+
+    bool AcceptsFocus() const override { return IsEnabled(); }
+
+private:
+    int FrameSide() const { return m_frame_side > 0 ? m_frame_side : FromDIP(48); }
+
+    static wxColour Shift(const wxColour& colour, int delta) {
+        auto clamp = [](int value) { return std::max(0, std::min(255, value)); };
+        return wxColour(clamp(colour.Red() + delta), clamp(colour.Green() + delta), clamp(colour.Blue() + delta));
+    }
+
+    // The icon at `side` pixels, corners cut on the frame's curve; greyed
+    // when disabled.
+    const wxBitmap& Icon(int side, int radius, bool enabled) {
+        const std::string key = std::to_string(side) + "r" + std::to_string(radius) + (enabled ? "e" : "d");
+        auto found = m_cache.find(key);
+        if (found == m_cache.end()) {
+            wxBitmap bitmap = m_icon_source ? m_icon_source(side) : wxBitmap();
+            if (bitmap.IsOk()) {
+                wxImage image = bitmap.ConvertToImage();
+                if (!image.HasAlpha()) {
+                    image.InitAlpha();
+                }
+                if (!enabled) {
+                    image = image.ConvertToDisabled();
+                    if (!image.HasAlpha()) {
+                        image.InitAlpha();
+                    }
+                }
+                const int w = image.GetWidth();
+                const int h = image.GetHeight();
+                const int s = std::min(w, h);
+                const int ox = (w - s) / 2;
+                const int oy = (h - s) / 2;
+                unsigned char* alpha = image.GetAlpha();
+                for (int y = 0; alpha && y < h; ++y) {
+                    for (int x = 0; x < w; ++x) {
+                        const int cover = lop::RoundedSquareAlpha(x - ox, y - oy, s, radius);
+                        unsigned char& a = alpha[y * w + x];
+                        a = static_cast<unsigned char>(a * cover / 255);
+                    }
+                }
+                bitmap = wxBitmap(image);
+            }
+            found = m_cache.emplace(key, bitmap.IsOk() ? bitmap : wxBitmap()).first;
+        }
+        return found->second;
+    }
+
+    void OnPaint(wxPaintEvent&) {
+        wxAutoBufferedPaintDC dc(this);
+        const wxRect rect = GetClientRect();
+        const wxColour parent = GetParent() ? GetParent()->GetBackgroundColour() : wxColour(240, 240, 240);
+        const wxColour back = parent.IsOk() ? parent : wxColour(240, 240, 240);
+        dc.SetBackground(wxBrush(back));
+        dc.Clear();
+
+        const bool enabled = IsEnabled();
+        wxColour fill = wxSystemSettings::GetColour(wxSYS_COLOUR_BTNFACE);
+        if (m_armed && enabled) {
+            fill = Shift(fill, -16);
+        } else if (m_hover && enabled) {
+            fill = Shift(fill, 14);
+        }
+        const int border = std::max(1, FromDIP(1));
+        const wxColour ink = enabled ? GetForegroundColour() : wxSystemSettings::GetColour(wxSYS_COLOUR_GRAYTEXT);
+        const wxColour edge = Shift(back, -70);
+        dc.SetFont(GetFont());
+        const wxSize text = dc.GetTextExtent(m_caption.empty() ? wxString(" ") : m_caption);
+        const int gap = FromDIP(4);
+        const lop::IconButtonLayout layout =
+            lop::LayoutIconButton(rect.width, rect.height, text.x, text.y, 0, gap, FrameSide());
+        const wxRect frame(layout.icon_x, layout.icon_y, layout.icon_side, layout.icon_side);
+        const double radius = FromDIP(6);
+        wxRect outline = frame;
+        outline.Deflate(border / 2);
+        dc.SetPen(*wxTRANSPARENT_PEN);
+        dc.SetBrush(wxBrush(fill));
+        dc.DrawRoundedRectangle(outline, radius);
+
+        wxRect inner = frame;
+        inner.Deflate(border);
+        const int side = std::min(inner.width, inner.height);
+        const int inner_radius = std::max(0, static_cast<int>(radius) - border);
+        if (side > 4) {
+            const wxBitmap& icon = Icon(side, inner_radius, enabled);
+            if (icon.IsOk()) {
+                dc.DrawBitmap(icon, inner.x + (inner.width - icon.GetWidth()) / 2,
+                              inner.y + (inner.height - icon.GetHeight()) / 2, true);
+            }
+        }
+        dc.SetPen(wxPen(edge, border));
+        dc.SetBrush(*wxTRANSPARENT_BRUSH);
+        dc.DrawRoundedRectangle(outline, radius);
+        dc.SetTextForeground(ink);
+        dc.SetBackgroundMode(wxTRANSPARENT);
+        dc.DrawText(m_caption, layout.text_x, layout.text_y);
+
+        if (HasFocus()) {
+            wxRect focus = frame;
+            focus.Inflate(FromDIP(2));
+            focus.Intersect(rect);
+            if (focus.width > 0 && focus.height > 0) {
+                wxRendererNative::Get().DrawFocusRect(this, dc, focus, 0);
+            }
+        }
+    }
+
+    wxSize DoGetBestSize() const override {
+        wxClientDC dc(const_cast<LopIconButton*>(this));
+        dc.SetFont(GetFont());
+        const wxSize text = dc.GetTextExtent(m_caption.empty() ? wxString(" ") : m_caption);
+        const int pad = FromDIP(4);
+        const int gap = FromDIP(4);
+        const int side = FrameSide();
+        return wxSize(std::max(side, text.x) + 2 * pad, side + gap + text.y + pad);
+    }
+
+    void Fire() {
+        wxCommandEvent event(wxEVT_BUTTON, GetId());
+        event.SetEventObject(this);
+        ProcessWindowEvent(event);
+    }
+
+    void OnLeftDown(wxMouseEvent&) {
+        if (!IsEnabled()) {
+            return;
+        }
+        m_armed = true;
+        // On touch Qt already gives the release to this control; a capture
+        // could stay stuck (NavTools lesson: no CaptureMouse on Android).
+        if (!TouchLayout() && !HasCapture()) {
+            CaptureMouse();
+        }
+        Refresh();
+    }
+
+    void OnLeftUp(wxMouseEvent& event) {
+        const bool fire = m_armed && IsEnabled() && GetClientRect().Contains(event.GetPosition());
+        m_armed = false;
+        if (HasCapture()) {
+            ReleaseMouse();
+        }
+        Refresh();
+        if (fire) {
+            Fire();
+        }
+    }
+
+    void OnKeyDown(wxKeyEvent& event) {
+        const int key = event.GetKeyCode();
+        if (key == WXK_SPACE || key == WXK_RETURN || key == WXK_NUMPAD_ENTER) {
+#if wxCHECK_VERSION(3, 2, 0)
+            if (event.IsAutoRepeat()) {
+                return;
+            }
+#endif
+            if (IsEnabled()) {
+                Fire();
+            }
+            return;
+        }
+        event.Skip();
+    }
+
+    wxString m_caption;
+    IconSource m_icon_source;
+    std::map<std::string, wxBitmap> m_cache;
+    bool m_armed = false;
+    bool m_hover = false;
+    int m_frame_side = 0;
+};
+
 LopPanel::LopPanel(wxWindow* parent, LopHost* host, const LopPanelValues& values)
     : wxFrame(parent, wxID_ANY, _("LOP"), wxDefaultPosition, wxDefaultSize, PanelStyle(parent)), m_host(host) {
     const double ui = TouchLayout() && m_host ? m_host->UiScale() : 1.0;
@@ -476,8 +720,6 @@ LopPanel::LopPanel(wxWindow* parent, LopHost* host, const LopPanelValues& values
 
     if (TouchLayout()) {
         EnlargeForTouch(m_scroll, lop::TouchSizesFor(ui));
-        // B, R, T, Ship: one size, square (EnlargeForTouch made them tall).
-        EqualizeWidths({m_lop_buttons[0], m_lop_buttons[1], m_lop_buttons[2], m_lop_buttons[3]});
     }
     m_scroll->SetSizer(body);
     root->Add(m_scroll, 1, wxEXPAND);
@@ -719,21 +961,35 @@ void LopPanel::AddLopButtons(wxWindow* parent, wxSizer* body, int gap, double ui
                               _("Transit: tap the two marks in line on the chart"),
                               _("Fix: record it as a chart mark")};
     const char* names[4] = {"LOP B", "LOP R", "LOP T", "Fix"};
-    const int height = TouchLayout() ? lop::TouchSizesFor(ui).button : FromDIP(28);
+    // Desktop: NavTools' 48 DIP frame. Touch: OpenCPN's toolbar icon size
+    // (owner: smaller than NavTools, like the icons on the left bar), the
+    // tile at least the 7 mm touch minimum.
+    const int touch_side = TouchLayout() && m_host ? m_host->ToolIconPx() : 0;
     auto* row = new wxBoxSizer(wxHORIZONTAL);
     for (int i = 0; i < 4; ++i) {
-        auto* button = new wxButton(parent, wxID_ANY, labels[i]);
-        const wxBitmap icon = m_host ? m_host->LopIcon(i, height * 6 / 10) : wxBitmap();
-        if (icon.IsOk()) {
-            button->SetBitmap(icon);
+        LopHost* host = m_host;
+        auto* button = new LopIconButton(parent, labels[i], [host, i](int side) {
+            return host ? host->LopIcon(i, side) : wxBitmap();
+        });
+        if (touch_side > 0) {
+            button->SetFrameSide(touch_side);
         }
         button->SetToolTip(tips[i]);
         button->SetName(names[i]);
-        button->SetMinSize(wxSize(-1, height));
         m_lop_buttons[i] = button;
         row->Add(button, 1, i < 3 ? wxRIGHT : 0, gap);
     }
-    EqualizeWidths({m_lop_buttons[0], m_lop_buttons[1], m_lop_buttons[2], m_lop_buttons[3]});
+    // One size for the four, the largest (NavTools EqualizeModeButtons).
+    wxSize tile(0, 0);
+    for (LopIconButton* button : m_lop_buttons) {
+        tile.IncTo(button->GetBestSize());
+    }
+    if (TouchLayout()) {
+        tile.IncTo(wxSize(0, lop::TouchSizesFor(ui).check));
+    }
+    for (LopIconButton* button : m_lop_buttons) {
+        button->SetMinSize(tile);
+    }
     m_lop_buttons[3]->Enable(false);
     body->Add(row, 0, wxLEFT | wxRIGHT | wxEXPAND, gap);
     m_lop_grid = new wxFlexGridSizer(4, gap / 2, gap);
@@ -846,6 +1102,7 @@ void LopPanel::RebuildLopRows() {
     if (TouchLayout()) {
         const lop::TouchSizes sizes = lop::TouchSizesFor(ui);
         EnlargeForTouch(m_scroll, sizes);
+        FitTouchWidths();  // EnlargeForTouch widened the rows again
         // Narrower than other fields so a row fits 360 dp: "235.5" and
         // "⏱ 14:32"; ✕ square.
         for (LopRow& row : m_lop_rows) {
@@ -1104,6 +1361,26 @@ void LopPanel::RequestTouchRepaint(int delay_ms) {
     });
 }
 
+// Touch: the rows take the width beside the scroll bar instead of their
+// natural width, which ran under the scroll bar at 360 dp. The four LOP tiles
+// a quarter each. Desktop keeps natural sizes.
+void LopPanel::FitTouchWidths() {
+    if (!TouchLayout() || m_wrap <= 0) {
+        return;
+    }
+    const int gap = FromDIP(6);
+    const int quarter = std::max(1, (m_wrap - 3 * gap) / 4);
+    for (LopIconButton* button : m_lop_buttons) {
+        button->SetMinSize(wxSize(quarter, button->GetMinSize().GetHeight()));
+    }
+}
+
+void LopPanel::RestyleIcons() {
+    for (LopIconButton* button : m_lop_buttons) {
+        button->Restyle();
+    }
+}
+
 // ▲ ▼: scroll almost one panel height per tap.
 void LopPanel::ScrollPage(int direction) {
     int ux = 0;
@@ -1144,6 +1421,7 @@ void LopPanel::KeepInsideWorkArea() {
     const lop::TouchSizes sizes = lop::TouchSizesFor(ui);
     m_wrap = std::max(lop::ScalePx(80, ui), area.width - 2 * FromDIP(6) - sizes.scroll_bar - FromDIP(8));
     WrapStatus();
+    FitTouchWidths();
     m_scroll->GetSizer()->Layout();
     const int bar = 2 * FromDIP(4) + sizes.button;
     const int content = m_scroll->GetSizer()->GetMinSize().GetHeight() + bar + FromDIP(8);
