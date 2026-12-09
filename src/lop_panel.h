@@ -96,6 +96,7 @@ struct LopPanelState {
     bool current_offered = false;
     double current_set = 0;
     double current_drift = 0;
+    wxString gps_check_line;  // "GPS → fix 0.12 NM 045°", or empty
     // Focus this row's value field when focus_serial changes (after the
     // object was tapped), so the navigator only types the number.
     int focus_row = -1;
@@ -177,6 +178,7 @@ private:
     wxStaticText* m_lop_line = nullptr;
     wxStaticText* m_current = nullptr;  // "Current 123° 1.4 kn · 0 h 42 min"
     wxButton* m_use_current = nullptr;
+    wxStaticText* m_gps_check = nullptr;
     bool m_current_offered = false;
     double m_current_set = 0;
     double m_current_drift = 0;

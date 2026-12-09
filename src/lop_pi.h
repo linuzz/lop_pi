@@ -109,6 +109,11 @@ protected:
     bool m_gps_valid = false;
     lop::LatLon m_gps;
     double m_gps_time = 0;
+    // GPS course and speed with the last accepted fix (0.3.0), to take the
+    // GPS position back to a fix's time.
+    bool m_gps_motion_valid = false;
+    double m_gps_cog = 0;
+    double m_gps_sog = 0;
     double m_override_off_time = -1e9;
     bool m_sensor_hdg_valid = false;
     double m_sensor_hdg = 0;
@@ -132,6 +137,11 @@ protected:
     enum class CurrentWhy { None, Ok, NoDr, FixBeforeStart, FixInFuture, RunTooShort, DriftTooHigh };
     bool IsNewFix() const;
     void CaptureCurrent();
+    // Override off: GPS position at the fix time -> fix, as a GPS check.
+    void CaptureGpsCheck();
+    bool GpsFresh(double now) const;
+    bool m_gps_check_known = false;
+    lop::RhumbLeg m_gps_check;
     CurrentWhy m_current_why = CurrentWhy::None;
     lop::CurrentFix m_current;
     bool m_current_used = false;

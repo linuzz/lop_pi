@@ -39,6 +39,10 @@ Request (2026-12-08): "it will use the real GPS position as a default, but this 
 
 The real GPS is the default; **Override GPS** always starts unchecked. When checked, the plugin sends RMC and GGA at 1 Hz through `PushNMEABuffer` and puts the source `virtual:0;GPRMC` (and `GPGGA`) at the top of OpenCPN's position and speed priority maps (`UpdateAndApplyPriorityMaps`, looked up at run time). The owner's maps are saved beforehand, in the plugin's configuration, and come back on uncheck, on plugin unload and, after a crash, at the next start. Without that function in OpenCPN, or without any position, the box is disabled with a hint. The sent position is marked as estimated (RMC mode `E`, GGA quality 6) or, when it is a hand-placed, stationary point, manual (`M`, 7).
 
+Changes authorized by Linus:
+
+- 2026-12-09, 0.3.0 (issue #5): `lop_pi::SetPositionFixEx` also stores the GPS COG and SOG (when finite) with each accepted GPS fix, for the panel's GPS check (`GPS -> fix` distance and bearing, Override off); what it accepts is unchanged. His words: "I authorize all of them", answering "Do you authorize all four core changes, or only some of them?" (cycle 003, 03).
+
 <a id="v010-borda"></a>
 ## 0.1.0 — yellow border (in force)
 

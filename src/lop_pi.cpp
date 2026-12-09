@@ -301,6 +301,13 @@ void lop_pi::SetPositionFixEx(PlugIn_Position_Fix_Ex& pfix) {
         m_gps_valid = true;
         m_gps = {pfix.Lat, pfix.Lon};
         m_gps_time = now;
+        // COG/SOG may be NaN (OpenCPN API 1.18): no back-off then (0.3.0,
+        // owner authorized 2026-12-09).
+        m_gps_motion_valid = std::isfinite(pfix.Cog) && std::isfinite(pfix.Sog) && pfix.Sog >= 0;
+        if (m_gps_motion_valid) {
+            m_gps_cog = pfix.Cog;
+            m_gps_sog = pfix.Sog;
+        }
     }
 }
 
@@ -811,6 +818,7 @@ void lop_pi::OnFix() {
     }
     if (IsNewFix()) {
         CaptureCurrent();  // before StartAtFix moves DR to the fix
+        CaptureGpsCheck();
     }
     RecordFixMark();
     m_lops_used = true;
@@ -893,6 +901,27 @@ void lop_pi::CaptureCurrent() {
             m_current_why = CurrentWhy::FixBeforeStart;
             break;
     }
+}
+
+bool lop_pi::GpsFresh(double now) const {
+    // OpenCPN keeps calling with FixTime 0 when the GPS is lost, which is
+    // not accepted, so the last accepted fix's age tells (m_gps_valid stays).
+    return m_gps_valid && now - m_gps_time <= kSensorStaleSeconds;
+}
+
+void lop_pi::CaptureGpsCheck() {
+    m_gps_check_known = false;
+    if (m_override || !GpsFresh(NowSeconds())) {
+        return;
+    }
+    // GPS position taken back to the fix time by its COG/SOG.
+    lop::LatLon gps = m_gps;
+    const double back_s = m_gps_time - m_fix.time_s;
+    if (m_gps_motion_valid && m_gps_sog > 0 && back_s > 0) {
+        gps = lop::RhumbDestination(m_gps, lop::NormalizeBearing(m_gps_cog + 180.0), m_gps_sog * back_s / 3600.0);
+    }
+    m_gps_check = lop::RhumbInverse(gps, m_fix.at);
+    m_gps_check_known = true;
 }
 
 void lop_pi::RecordFixMark() {
@@ -1050,6 +1079,13 @@ LopPanelState lop_pi::PanelState() const {
         }
     }
     state.fix_allowed = m_fix.status == lop::FixStatus::Ok;
+    // GPS check: hidden when the GPS is lost or Override is on.
+    if (m_gps_check_known && !m_override && GpsFresh(now)) {
+        const double course = std::fmod(std::round(m_gps_check.course_deg), 360.0);
+        state.gps_check_line = wxString::Format(_("GPS %s fix %s NM %s%s"), wxString::FromUTF8("\xE2\x86\x92"),
+                                                wxString::FromCDouble(m_gps_check.distance_nm, 2),
+                                                wxString::Format("%03.0f", course), wxString::FromUTF8("\xC2\xB0"));
+    }
     // Current from the last new fix, rounded as the Set and Drift fields
     // show it (359.6° is 000°, not 360°).
     if (m_current_why != CurrentWhy::None) {

@@ -1143,6 +1143,10 @@ void LopPanel::AddLopButtons(wxWindow* parent, wxSizer* body, int gap, double ui
     m_use_current->Hide();
     body->Add(current_row, 0, wxLEFT | wxRIGHT | wxTOP | wxEXPAND, gap);
     m_use_current->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { UseCurrent(); });
+    m_gps_check = new wxStaticText(parent, wxID_ANY, "");
+    m_gps_check->SetName("GPS check");
+    m_gps_check->Hide();
+    body->Add(m_gps_check, 0, wxLEFT | wxRIGHT | wxEXPAND, gap);
     for (int i = 0; i < 3; ++i) {
         m_lop_buttons[i]->Bind(wxEVT_BUTTON, [this, i](wxCommandEvent&) {
             ApplyLopFields();  // the next icon saves the current LOP
@@ -1479,6 +1483,7 @@ void LopPanel::ShowState(const LopPanelState& state) {
     }
     text(m_lop_line, state.lop_line);
     text(m_current, state.current_line);
+    text(m_gps_check, state.gps_check_line);
     m_current_set = state.current_set;
     m_current_drift = state.current_drift;
     if (m_current_offered != state.current_offered) {
