@@ -119,6 +119,8 @@ private:
     void RequestTouchRepaint(int delay_ms = 0);
     void ScrollPage(int direction);
     void WrapStatus();
+    int ScrollRoom() const;     // width beside the scroll bar, from Qt where it can tell
+    void NarrowToScrollRoom();  // touch: m_wrap down to ScrollRoom(), if less
     static void Flag(wxTextCtrl* field, bool bad);
     struct LopRow {
         int type = 0;

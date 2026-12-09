@@ -42,7 +42,9 @@
 #include <QtCore/QString>
 #include <QtGui/QGuiApplication>
 #include <QtGui/QInputMethod>
+#include <QtWidgets/QAbstractScrollArea>
 #include <QtWidgets/QLineEdit>
+#include <QtWidgets/QScrollBar>
 #include <QtWidgets/QWidget>
 #endif
 
@@ -658,6 +660,11 @@ LopPanel::LopPanel(wxWindow* parent, LopHost* host, const LopPanelValues& values
         m_scroll->Bind(wxEVT_SCROLLWIN_PAGEDOWN, repaint);
         m_scroll->Bind(wxEVT_SCROLLWIN_THUMBTRACK, repaint);
         m_scroll->Bind(wxEVT_SCROLLWIN_THUMBRELEASE, repaint);
+        // Qt may size the scroll area and its bar only after it is shown.
+        m_scroll->Bind(wxEVT_SIZE, [this](wxSizeEvent& event) {
+            event.Skip();
+            CallAfter([this] { NarrowToScrollRoom(); });
+        });
         auto* bar_panel = new wxPanel(this);
         auto* bar = new wxBoxSizer(wxHORIZONTAL);
         auto* up = new wxButton(bar_panel, wxID_ANY, wxString::FromUTF8("\xE2\x96\xB2"));
@@ -1487,20 +1494,58 @@ void LopPanel::KeepInsideWorkArea() {
     // phone the frame and bar took ~45 dp more than estimated above, and the
     // Fix tile, Set here and the row's remove buttons ran under the bar
     // (0.2.2 on Android).
-    // Checked now and once more after the event loop, in case Qt sizes the
-    // viewport later.
-    auto narrow = [this, ui] {
-        const int room = m_scroll->GetClientSize().GetWidth() - 2 * FromDIP(6);
-        if (room >= lop::ScalePx(80, ui) && room < m_wrap) {
-            m_wrap = room;
-            WrapStatus();
-            FitTouchWidths();
-            m_scroll->GetSizer()->Layout();
-            m_scroll->FitInside();
-            RequestTouchRepaint();
-        }
-    };
-    narrow();
-    CallAfter(narrow);
+    NarrowToScrollRoom();
+    CallAfter([this] { NarrowToScrollRoom(); });
     RequestTouchRepaint();
+}
+
+// The room beside the scroll bar. wxQt's client size still counted the bar
+// on the phone (0.2.3), so Qt is asked: the scroll area's whole width less
+// the bar's own width (or its size hint, before it is laid out), and never
+// more than the viewport.
+int LopPanel::ScrollRoom() const {
+    int room = m_scroll->GetClientSize().GetWidth();
+#if defined(__WXQT__)
+    if (auto* area = qobject_cast<QAbstractScrollArea*>(m_scroll->GetHandle())) {
+        int bar = 0;
+        if (QScrollBar* scroll_bar = area->verticalScrollBar()) {
+            bar = std::max(scroll_bar->width(), scroll_bar->sizeHint().width());
+        }
+        room = std::min(room, area->width() - bar);
+        if (QWidget* viewport = area->viewport()) {
+            room = std::min(room, viewport->width());
+        }
+    }
+#endif
+    return room - 2 * FromDIP(6);
+}
+
+void LopPanel::NarrowToScrollRoom() {
+    if (!TouchLayout() || !m_scroll || !m_scroll->GetSizer()) {
+        return;
+    }
+    const double ui = m_host ? m_host->UiScale() : 1.0;
+    const int room = ScrollRoom();
+    wxString qt;
+#if defined(__WXQT__)
+    if (QWidget* handle = m_scroll->GetHandle()) {
+        auto* area = qobject_cast<QAbstractScrollArea*>(handle);
+        QScrollBar* bar = area ? area->verticalScrollBar() : nullptr;
+        qt = wxString::Format(" qt %s w %d viewport %d bar %d hint %d shown %d", handle->metaObject()->className(),
+                              handle->width(), area && area->viewport() ? area->viewport()->width() : -1,
+                              bar ? bar->width() : -1, bar ? bar->sizeHint().width() : -1,
+                              bar && bar->isVisible() ? 1 : 0);
+    }
+#endif
+    TouchNote(wxString::Format("width: panel %d scroll %d client %d wrap %d room %d content %d%s", GetSize().GetWidth(),
+                               m_scroll->GetSize().GetWidth(), m_scroll->GetClientSize().GetWidth(), m_wrap, room,
+                               m_scroll->GetSizer()->GetMinSize().GetWidth(), qt));
+    if (room >= lop::ScalePx(80, ui) && room < m_wrap) {
+        m_wrap = room;
+        WrapStatus();
+        FitTouchWidths();
+        m_scroll->GetSizer()->Layout();
+        m_scroll->FitInside();
+        RequestTouchRepaint();
+    }
 }
