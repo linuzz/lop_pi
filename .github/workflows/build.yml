@@ -87,15 +87,22 @@ jobs:
           -DLOP_FILE_SUFFIX="${{ env.LOP_FILE_SUFFIX }}"
           -DLOP_TARBALL_BASE_URL="${{ env.LOP_TARBALL_BASE_URL }}"
 
+      # cmd only reports the last line's exit code: each line stops on failure.
       - name: Testes do DR, do NMEA e do metadata
         shell: cmd
         run: |
-          cmake --build build --config Release --target lop_tests
-          .\build\Release\lop_tests.exe
-          python tests\test_metadata_encoding.py
-          python tests\test_i18n.py
-          python tests\test_menu_parent.py
-          python tests\test_make_catalog.py
+          cmake --build build --config Release --target lop_tests || exit /b 1
+          .\build\Release\lop_tests.exe || exit /b 1
+          python tests\test_metadata_encoding.py || exit /b 1
+          python tests\test_menu_parent.py || exit /b 1
+          python tests\test_make_catalog.py || exit /b 1
+
+      # pt_BR comes last in each cycle (after the device tests): in a PR a
+      # missing translation does not stop the tarball or the catalog.
+      - name: Traduções pt_BR (i18n)
+        continue-on-error: ${{ github.event_name == 'pull_request' }}
+        shell: cmd
+        run: python tests\test_i18n.py
 
       - name: Plugin e tarball
         shell: cmd
@@ -145,12 +152,16 @@ jobs:
 
       - name: Testes
         run: |
-          ctest --test-dir build --output-on-failure
+          ctest --test-dir build --output-on-failure -E "^i18n$"
           python3 tests/test_metadata_encoding.py
-          python3 tests/test_i18n.py
           python3 tests/test_menu_parent.py
           python3 tests/test_make_catalog.py
           python3 cmake/check_linux_tarball.py --base-url "${LOP_TARBALL_BASE_URL}" build/lop_pi-*_ubuntu-x86_64-24.04-x86_64.tar.gz
+
+      # pt_BR comes last in each cycle: in a PR it does not stop the tarball.
+      - name: Traduções pt_BR (i18n)
+        continue-on-error: ${{ github.event_name == 'pull_request' }}
+        run: python3 tests/test_i18n.py
 
       - name: Conferir create_pi
         run: |
