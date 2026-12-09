@@ -5,6 +5,20 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions:
 
 ## [Unreleased]
 
+## [0.2.3] - 2026-12-08
+
+### Fixed
+
+- Android: a bearing or range typed after tapping the object on the chart
+  was lost when the keyboard closed. The keyboard's pending text is now
+  committed before the value is read. Each LOP row's text and applied value
+  are written to `opencpn.log`.
+- Android: the **Fix** tile, the right part of **Set here** and each LOP
+  row's remove button no longer run under the scroll bar. The width comes
+  from the panel's real room beside the bar.
+- Desktop: the **B**, **R**, **T** and **Fix** tiles show hover and press.
+  The frame's edge lights up, and a pressed icon darkens.
+
 ## [0.2.2] - 2026-12-08
 
 ### Changed
