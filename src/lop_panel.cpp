@@ -96,6 +96,34 @@ void PrepareNumericKeyboard(wxWindow* text) {
 #endif
 }
 
+// Grey hint text in an empty field. wx's generic hint (used where the port
+// has no native one) puts the hint in as text and hides it from GetValue()
+// while it thinks the hint is shown. On Android the hint swallowed typed LOP
+// values (0.2.5 log: "LOP 0 text \"\"" on every key, and "bearing °" back
+// after the keyboard closed), while HDG and STW, without a hint, worked.
+// Qt's own placeholder is never part of the text.
+void SetFieldHint(wxTextCtrl* field, const wxString& hint) {
+#if defined(__WXQT__)
+    if (auto* edit = qobject_cast<QLineEdit*>(field ? field->GetHandle() : nullptr)) {
+        edit->setPlaceholderText(QString::fromUtf8(hint.utf8_str().data()));
+        return;
+    }
+#endif
+    if (field) {
+        field->SetHint(hint);
+    }
+}
+
+// The field's text as Qt holds it (wxQt), for when GetValue() reads empty.
+wxString RawFieldText(wxTextCtrl* field) {
+#if defined(__WXQT__)
+    if (auto* edit = qobject_cast<QLineEdit*>(field ? field->GetHandle() : nullptr)) {
+        return wxString::FromUTF8(edit->text().toUtf8().constData());
+    }
+#endif
+    return field ? field->GetValue() : wxString();
+}
+
 #if defined(__WXQT__)
 // Android: digits typed after the chart tap stayed in the keyboard's
 // uncommitted (composing) text: the field showed them, its value stayed
@@ -754,8 +782,8 @@ LopPanel::LopPanel(wxWindow* parent, LopHost* host, const LopPanelValues& values
     m_lon = new wxTextCtrl(p, wxID_ANY, "", wxDefaultPosition, wxDefaultSize, wxTE_PROCESS_ENTER);
     m_lat->SetName("Lat");
     m_lon->SetName("Lon");
-    m_lat->SetHint("23 05.2 S");
-    m_lon->SetHint("043 10.1 W");
+    SetFieldHint(m_lat, "23 05.2 S");
+    SetFieldHint(m_lon, "043 10.1 W");
     position->Add(new wxStaticText(p, wxID_ANY, _("Lat")), 0, wxALIGN_CENTER_VERTICAL);
     position->Add(m_lat, 1, wxEXPAND);
     position->Add(new wxStaticText(p, wxID_ANY, _("Lon")), 0, wxALIGN_CENTER_VERTICAL);
@@ -1125,7 +1153,7 @@ void LopPanel::RebuildLopRows() {
         } else {
             row.value = new wxTextCtrl(p, wxID_ANY, "", wxDefaultPosition, wxDefaultSize, wxTE_PROCESS_ENTER);
             row.value->SetName(state.type == 0 ? "LOP bearing" : "LOP range");
-            row.value->SetHint(state.type == 0 ? _("bearing °") : _("range NM"));
+            SetFieldHint(row.value, state.type == 0 ? _("bearing °") : _("range NM"));
             PrepareNumericKeyboard(row.value);
 #if defined(__WXQT__)
             if (auto* edit = qobject_cast<QLineEdit*>(row.value->GetHandle())) {
@@ -1170,7 +1198,8 @@ void LopPanel::RebuildLopRows() {
                     if (!m_lop_rows[i].typed.empty()) {
                         m_lop_rows[i].composing.clear();
                     }
-                    TouchNote(wxString::Format("LOP %d text \"%s\"", static_cast<int>(i), m_lop_rows[i].typed));
+                    TouchNote(wxString::Format("LOP %d text \"%s\" qt \"%s\"", static_cast<int>(i), m_lop_rows[i].typed,
+                                               RawFieldText(field)));
                 }
                 double value = 0;
                 const bool ok = is_time ? ParseLopTime(field->GetValue(), value)
@@ -1277,6 +1306,10 @@ void LopPanel::ApplyLopValue(size_t index) {
     CommitKeyboardText();
     LopRow& row = m_lop_rows[index];
     wxString text = row.value->GetValue();
+    const wxString raw = RawFieldText(row.value);
+    if (text.empty() && !raw.empty()) {
+        text = raw;  // GetValue() hid it (wx's emulated hint, see SetFieldHint)
+    }
     if (text.empty() && !row.typed.empty()) {
         text = row.typed;  // the field lost what it showed (see CommitKeyboardText)
     }
@@ -1288,8 +1321,8 @@ void LopPanel::ApplyLopValue(size_t index) {
     Flag(row.value, !ok && !text.empty());
     double shown = 0;
     const bool send = ok && !(ParseLopValue(row.type, row.shown_value, shown) && shown == value);
-    TouchNote(wxString::Format("LOP %d apply \"%s\" field \"%s\"%s%s", static_cast<int>(index), text, row.value->GetValue(),
-                               ok ? "" : " invalid", send ? " sent" : ""));
+    TouchNote(wxString::Format("LOP %d apply \"%s\" field \"%s\" qt \"%s\"%s%s", static_cast<int>(index), text,
+                               row.value->GetValue(), raw, ok ? "" : " invalid", send ? " sent" : ""));
     if (send) {
         row.composing.clear();
         m_host->OnLopValue(static_cast<int>(index), value);

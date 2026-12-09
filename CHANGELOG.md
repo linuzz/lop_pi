@@ -5,6 +5,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions:
 
 ## [Unreleased]
 
+## [0.2.6] - 2026-12-09
+
+### Fixed
+
+- Android: a bearing or range typed in a LOP row is no longer lost. wx
+  faked the grey hint ("bearing °") on Android and hid the typed digits
+  from the plugin; the LOP, Lat and Lon fields now use Qt's own hint.
+- The remove button of a LOP row shows × and is square on touch; Android
+  drew ✕ as an empty box.
+
 ## [0.2.5] - 2026-12-08
 
 ### Fixed
