@@ -1,4 +1,5 @@
 #include "test_support.h"
+#include "icon_button_layout.h"
 #include "toolbar_icon.h"
 
 #include <fstream>
@@ -50,6 +51,22 @@ void RunIconTests() {
     for (const char* banned : {"stroke", "<text", "<style", "style=", "Gradient", "filter", "mask", "clipPath", "<use"}) {
         CHECK(mark.find(banned) == std::string::npos);
     }
+    // Icon tiles (NavTools layout): icon on top, caption under it, centred.
+    const lop::IconButtonLayout wide = lop::LayoutIconButton(60, 80, 20, 14, 0, 4, 48);
+    CHECK(wide.icon_side == 48 && wide.icon_x == 6 && wide.icon_y == 7);
+    CHECK(wide.text_x == 20 && wide.text_y == 59);
+    // Too small a button shrinks the icon so the caption still fits.
+    const lop::IconButtonLayout tight = lop::LayoutIconButton(40, 40, 20, 14, 0, 4, 48);
+    CHECK(tight.icon_side == 22 && tight.icon_x == 9 && tight.icon_y == 0);
+    CHECK(tight.text_x == 10 && tight.text_y == 26);
+    // Rounded corners: corners cut, middle and edges kept, symmetric.
+    CHECK(lop::RoundedSquareAlpha(0, 0, 48, 6) == 0);
+    CHECK(lop::RoundedSquareAlpha(47, 47, 48, 6) == 0);
+    CHECK(lop::RoundedSquareAlpha(24, 24, 48, 6) == 255);
+    CHECK(lop::RoundedSquareAlpha(24, 0, 48, 6) == 255);
+    CHECK(lop::RoundedSquareAlpha(1, 2, 48, 6) == lop::RoundedSquareAlpha(46, 2, 48, 6));
+    CHECK(lop::RoundedSquareAlpha(0, 0, 48, 0.0) == 255);
+    CHECK(lop::RoundedSquareAlpha(48, 0, 48, 6) == 0);
     // The shipped SVGs are the same drawing as the one written at run time.
     CHECK(ReadData("toolbar.svg") == normal);
     CHECK(ReadData("toolbar_rollover.svg") == lop::LopIconSvg("#282828", "#FFFFFF"));
