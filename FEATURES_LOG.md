@@ -95,6 +95,7 @@ Where: `lop_pi::OnFix`, `lop_pi::RecordFixMark`, `lop_pi::StartAtFix` (`src/lop_
 Changes:
 - 2026-12-08, 0.2.5 (issue #3): `lop_pi::RecordFixMark` uses OpenCPN's own **circle** mark icon; the plugin no longer registers its own fix symbol (`lop::FixMarkSvg` stays for the **Fix** tile's tests). His words: "also the mark used for the position fix, should be the \"circle\" it is already available in original OpenCPN" (cycle 002, 04).
 - 2026-12-09, 0.3.0 (issue #5): `lop_pi::OnFix` calls the new `lop_pi::CaptureCurrent` for a new fix (same test as `RecordFixMark`), before `RecordFixMark` and `StartAtFix`: DR advances to now, the EP at the fix time is the DR position taken back along the ground vector, and `lop::CurrentFromFix` gives the current for the panel. Mark, `StartAtFix` and Override handling unchanged. His words: "I authorize all of them", answering "Do you authorize all four core changes, or only some of them?" (cycle 003, 03).
+- 2026-12-09, 0.3.0 (issue #5): `lop_pi::OnFix` records the DR start the current belongs to (`m_current_start_serial`) and calls `OnStateChanged` on both paths; the current row hides once DR starts again (GPS, chart, typed). His words: "yes", answering "Do you authorize this `OnFix` change?" (cycle 003, 03).
 
 <a id="v022-blocos"></a>
 ## 0.2.2 — LOP buttons as NavTools tiles (in force)

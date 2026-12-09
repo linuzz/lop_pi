@@ -145,6 +145,9 @@ protected:
     CurrentWhy m_current_why = CurrentWhy::None;
     lop::CurrentFix m_current;
     bool m_current_used = false;
+    // m_start_serial after the fix: a later DR start (GPS, chart, typed)
+    // makes the current stale, so the row goes.
+    unsigned m_current_start_serial = 0;
     PI_ColorScheme m_scheme = PI_GLOBAL_COLOR_SCHEME_DAY;
 
 private:

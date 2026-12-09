@@ -824,9 +824,9 @@ void lop_pi::OnFix() {
     m_lops_used = true;
     if (m_override) {
         StartAtFix(m_fix.at, m_fix.time_s);
-    } else {
-        OnStateChanged();
     }
+    m_current_start_serial = m_start_serial;
+    OnStateChanged();
     RefreshCanvases();
 }
 
@@ -1088,7 +1088,7 @@ LopPanelState lop_pi::PanelState() const {
     }
     // Current from the last new fix, rounded as the Set and Drift fields
     // show it (359.6° is 000°, not 360°).
-    if (m_current_why != CurrentWhy::None) {
+    if (m_current_why != CurrentWhy::None && m_current_start_serial == m_start_serial) {
         const double set = std::fmod(std::round(m_current.set_deg), 360.0);
         const double drift = std::round(m_current.drift_kn * 10.0) / 10.0;
         const int run_min = static_cast<int>(std::lround(m_current.run_s / 60.0));
