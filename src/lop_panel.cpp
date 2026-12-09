@@ -1373,6 +1373,12 @@ void LopPanel::FitTouchWidths() {
     for (LopIconButton* button : m_lop_buttons) {
         button->SetMinSize(wxSize(quarter, button->GetMinSize().GetHeight()));
     }
+    // Start from GPS and Set here: half each, still one size (owner
+    // authorized, 2026-12-08: "all approved including step 5").
+    const int half = std::max(1, (m_wrap - gap) / 2);
+    for (wxButton* button : {m_from_gps, m_set_here}) {
+        button->SetMinSize(wxSize(half, button->GetMinSize().GetHeight()));
+    }
 }
 
 void LopPanel::RestyleIcons() {

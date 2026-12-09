@@ -53,6 +53,7 @@ Changes authorized by Linus:
 
 - 2026-12-08, 0.2.0 (issue #3): `lop_pi::MouseEventHook` gets one guard line at the top, `if (m_lop_armed) return LopTap(event);`, so chart taps for B, R and T reach the new `LopTap`; the Set here branch is unchanged. His words: "Yes", answering "authorize the two core changes" (cycle 002, gather check).
 - 2026-12-08, 0.2.0 (issue #3): the **Set here** button's armed label "Tap the chart" becomes "Tap chart", so it is not clipped at phone width; button size unchanged. His words: "Yes", as above.
+- 2026-12-08, 0.2.2 (issue #3): on touch screens (Android), **Start from GPS** and **Set here** each take half the panel width beside the scroll bar, still the same size as each other, same place and labels; desktop unchanged. Before, the row ran under the scroll bar at 360 dp. His words: "all approved including step 5" (step 5 of the 0.2.2 plan: this resize).
 
 <a id="v020-ldp"></a>
 ## 0.2.0 — lines of position, LOP-first (in force)
