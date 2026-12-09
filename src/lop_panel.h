@@ -17,6 +17,7 @@ class wxFlexGridSizer;
 class LopIconButton;
 class wxEventFilter;
 class wxScrolledWindow;
+class wxSizerItem;
 class wxStaticText;
 class wxTextCtrl;
 
