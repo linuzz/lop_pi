@@ -81,3 +81,12 @@ Request (2026-12-08, issue #3): "I need manual position fixes even with override
 **Fix** (`⌖`), enabled whenever there is a fix, records a permanent OpenCPN mark at the fix: a dot in a circle (no INT 1 or MSC.1/Circ.1609 symbol exists), named with the fix time as `HHMM`, name always shown, LOPs in the description. With **Override GPS** checked, own ship also goes to the fix and DR runs on from the fix time. The plugin never checks Override GPS.
 
 Where: `lop_pi::OnFix`, `lop_pi::RecordFixMark`, `lop_pi::StartAtFix` (`src/lop_pi.cpp`); `lop::FixMarkSvg` (`src/core/toolbar_icon.cpp`).
+
+<a id="v022-blocos"></a>
+## 0.2.2 — LOP buttons as NavTools tiles (in force)
+
+Request (2026-12-08, issue #3): "icons are too small, also they needed to follow the same brand deck rules of the rullercompass, including size, buttons with rounded corners, text under the button"; "buttons with icons on android will have to be smaller than the buttons on NavTool, no need to be that big. it is fine the size of the icons on the left bar".
+
+**B**, **R**, **T** and **Fix** are tiles as in NavTools (`ModeIconButton`, brand rules of NavTools cycles 004-005): a frame with rounded corners (6 DIP) that the icon fills, the caption under it, all four the same size. Desktop: 48 DIP frame. Android: the icon at OpenCPN's toolbar icon size (32 px × its GUI tool scale), the tile at least 7 mm, the four sharing the panel width.
+
+Where: `LopIconButton`, `LopPanel::AddLopButtons`, `LopPanel::FitTouchWidths` (`src/lop_panel.cpp`); `lop::LayoutIconButton`, `lop::RoundedSquareAlpha` (`src/core/icon_button_layout.h`); `lop_pi::ToolIconPx`.

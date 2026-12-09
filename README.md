@@ -68,6 +68,10 @@ The **LOP** toolbar button opens the panel. The button stays checked while
 
 ### Fixes from lines of position
 
+The **B**, **R**, **T** and **Fix** tiles sit under **Start from GPS** and
+**Set here**; hold the pointer on one for its full name.
+
+
 - **B** (bearing): tap **B**, tap the object on the chart, type the true
   bearing from the ship to it.
 - **R** (range): tap **R**, then the object (or keep the last one), type the

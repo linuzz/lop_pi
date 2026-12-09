@@ -5,6 +5,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions:
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-08
+
+### Changed
+
+- **B**, **R**, **T** and **Fix** are NavTools-style tiles: a rounded frame
+  filled by the icon, the caption under it; 48 DIP on desktop, the size of
+  OpenCPN's toolbar icons on Android. They follow day, dusk and night.
+- Android: the tiles and **Start from GPS** / **Set here** fit the panel
+  width; nothing runs under the scroll bar at 360 dp.
+
 ## [0.2.1] - 2026-12-08
 
 ### Changed
