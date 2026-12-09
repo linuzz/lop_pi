@@ -809,6 +809,9 @@ void lop_pi::OnFix() {
         OnStateChanged();
         return;
     }
+    if (IsNewFix()) {
+        CaptureCurrent();  // before StartAtFix moves DR to the fix
+    }
     RecordFixMark();
     m_lops_used = true;
     if (m_override) {
@@ -834,6 +837,58 @@ wxString LopSummary(const lop::Lop& line) {
 }
 
 }  // namespace
+
+bool lop_pi::IsNewFix() const {
+    // Same test as RecordFixMark: a second tap on the same fix is not new.
+    return !(m_fix_recorded && m_recorded_fix.time_s == m_fix.time_s && m_recorded_fix.at.lat == m_fix.at.lat &&
+             m_recorded_fix.at.lon == m_fix.at.lon);
+}
+
+void lop_pi::CaptureCurrent() {
+    m_current = lop::CurrentFix();
+    m_current_used = false;
+    if (!m_dr.started()) {
+        m_current_why = CurrentWhy::NoDr;
+        return;
+    }
+    const double now = NowSeconds();
+    const lop::Motion motion = CurrentMotion(now);
+    m_dr.Advance(now, motion);
+    const double fix_time = m_fix.time_s;
+    if (fix_time <= m_dr.start_time()) {
+        m_current_why = CurrentWhy::FixBeforeStart;
+        return;
+    }
+    // LOP times are whole minutes: up to a minute ahead is still "now".
+    if (fix_time > m_dr.time() + 60.0) {
+        m_current_why = CurrentWhy::FixInFuture;
+        return;
+    }
+    // EP at the fix time: the DR position taken back along the ground vector
+    // by the time since the fix (constant motion assumed since then).
+    const lop::GroundVector ground = lop::GroundTrack(motion);
+    const double back_nm = ground.sog_kn * std::max(0.0, m_dr.time() - fix_time) / 3600.0;
+    const lop::LatLon ep = back_nm > 0
+                               ? lop::RhumbDestination(m_dr.position(), lop::NormalizeBearing(ground.cog_deg + 180.0),
+                                                       back_nm)
+                               : m_dr.position();
+    m_current = lop::CurrentFromFix(ep, m_fix.at, fix_time - m_dr.start_time(), m_typed.set_deg, m_typed.drift_kn);
+    switch (m_current.status) {
+        case lop::CurrentStatus::Ok:
+            m_current_why = CurrentWhy::Ok;
+            break;
+        case lop::CurrentStatus::RunTooShort:
+            m_current_why = CurrentWhy::RunTooShort;
+            break;
+        case lop::CurrentStatus::DriftTooHigh:
+            m_current_why = CurrentWhy::DriftTooHigh;
+            break;
+        case lop::CurrentStatus::NoRun:
+        default:
+            m_current_why = CurrentWhy::FixBeforeStart;
+            break;
+    }
+}
 
 void lop_pi::RecordFixMark() {
     if (m_fix_recorded && m_recorded_fix.time_s == m_fix.time_s && m_recorded_fix.at.lat == m_fix.at.lat &&

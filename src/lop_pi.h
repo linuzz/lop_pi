@@ -1,5 +1,6 @@
 #pragma once
 
+#include "current_fix.h"
 #include "dr.h"
 #include "lop.h"
 #include "lop_panel.h"
@@ -125,6 +126,14 @@ protected:
     lop::Fix m_fix;
     bool m_fix_recorded = false;  // the last mark, so a double tap adds one
     lop::Fix m_recorded_fix;
+    // Set/drift revealed by the last new fix (0.3.0): the EP at the fix time
+    // against the fix, offered to DR by the panel's Use.
+    enum class CurrentWhy { None, Ok, NoDr, FixBeforeStart, FixInFuture, RunTooShort, DriftTooHigh };
+    bool IsNewFix() const;
+    void CaptureCurrent();
+    CurrentWhy m_current_why = CurrentWhy::None;
+    lop::CurrentFix m_current;
+    bool m_current_used = false;
     PI_ColorScheme m_scheme = PI_GLOBAL_COLOR_SCHEME_DAY;
 
 private:
