@@ -129,6 +129,7 @@ private:
         wxString shown_value;  // last value put in the field from the state
         wxString shown_time;
         wxString typed;        // the field's text at its last change (wxEVT_TEXT)
+        wxString composing;    // Android: field text with the keyboard's uncommitted text
     };
     void AddLopButtons(wxWindow* parent, wxSizer* body, int gap, double ui);
     void RebuildLopRows();
@@ -170,6 +171,7 @@ private:
     bool m_rebuilding = false;
     wxTextCtrl* m_select_on_up = nullptr;
     int m_wrap = 0;
+    wxSizerItem* m_bar_pad = nullptr;  // touch: room kept free for the scroll bar
     std::map<wxStaticText*, wxString> m_raw_text;  // labels before Wrap
     bool m_repaint_pending = false;
     wxTimer m_repaint_timer;

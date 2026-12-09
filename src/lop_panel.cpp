@@ -38,9 +38,11 @@
 #include "lop_i18n.h"
 
 #if defined(__WXQT__)
+#include <QtCore/QEvent>
 #include <QtCore/QObject>
 #include <QtCore/QString>
 #include <QtGui/QGuiApplication>
+#include <QtGui/QInputMethodEvent>
 #include <QtGui/QInputMethod>
 #include <QtWidgets/QAbstractScrollArea>
 #include <QtWidgets/QLineEdit>
@@ -86,12 +88,53 @@ void ApplyTouchStyle(wxWindow* window, double ui) {
 void PrepareNumericKeyboard(wxWindow* text) {
 #if defined(__WXQT__)
     if (auto* edit = qobject_cast<QLineEdit*>(text ? text->GetHandle() : nullptr)) {
-        edit->setInputMethodHints(Qt::ImhFormattedNumbersOnly);
+        edit->setInputMethodHints(Qt::ImhFormattedNumbersOnly | Qt::ImhNoPredictiveText);
     }
 #else
     (void)text;
 #endif
 }
+
+#if defined(__WXQT__)
+// Android: digits typed after the chart tap stayed in the keyboard's
+// uncommitted (composing) text: the field showed them, its value stayed
+// empty, and Qt dropped them when the keyboard closed (0.2.2-0.2.4 logs:
+// "LOP 0 text \"\"" on every key). This filter sees each input-method event
+// before the field does and reports the text the field shows: its text with
+// the commit and the composing text put in at the cursor.
+class ComposingWatch : public QObject {
+public:
+    ComposingWatch(QLineEdit* edit, std::function<void(const QString&)> report)
+        : QObject(edit), m_edit(edit), m_report(std::move(report)) {
+        edit->installEventFilter(this);
+    }
+
+    bool eventFilter(QObject* watched, QEvent* event) override {
+        if (watched == m_edit && event->type() == QEvent::InputMethod && m_report) {
+            const auto* input = static_cast<const QInputMethodEvent*>(event);
+            QString text = m_edit->text();
+            int at = m_edit->cursorPosition();
+            if (m_edit->hasSelectedText()) {
+                at = m_edit->selectionStart();
+                text.remove(at, m_edit->selectedText().size());
+            }
+            if (input->replacementLength() > 0) {
+                const int from = std::max(0, std::min(text.size(), at + input->replacementStart()));
+                text.remove(from, input->replacementLength());
+                at = from;
+            }
+            at = std::max(0, std::min(text.size(), at));
+            text.insert(at, input->commitString() + input->preeditString());
+            m_report(text);
+        }
+        return false;
+    }
+
+private:
+    QLineEdit* m_edit;
+    std::function<void(const QString&)> m_report;
+};
+#endif
 
 // Android: open or close the soft keyboard for a field (as in NavTools).
 void ShowSoftKeyboard(wxWindow* text) {
@@ -755,7 +798,17 @@ LopPanel::LopPanel(wxWindow* parent, LopHost* host, const LopPanelValues& values
     if (TouchLayout()) {
         EnlargeForTouch(m_scroll, lop::TouchSizesFor(ui));
     }
-    m_scroll->SetSizer(body);
+    if (TouchLayout()) {
+        // wxQt lays the content out across the scroll bar too (its client
+        // width counts the bar: 1078 against a 934 px viewport, 0.2.4 log),
+        // so the bar's width is kept free on the right (NarrowToScrollRoom).
+        auto* outer = new wxBoxSizer(wxHORIZONTAL);
+        outer->Add(body, 1, wxEXPAND);
+        m_bar_pad = outer->Add(0, 0, 0);
+        m_scroll->SetSizer(outer);
+    } else {
+        m_scroll->SetSizer(body);
+    }
     root->Add(m_scroll, 1, wxEXPAND);
     SetSizer(root);
 
@@ -1073,6 +1126,18 @@ void LopPanel::RebuildLopRows() {
             row.value->SetName(state.type == 0 ? "LOP bearing" : "LOP range");
             row.value->SetHint(state.type == 0 ? _("bearing °") : _("range NM"));
             PrepareNumericKeyboard(row.value);
+#if defined(__WXQT__)
+            if (auto* edit = qobject_cast<QLineEdit*>(row.value->GetHandle())) {
+                new ComposingWatch(edit, [this, i](const QString& shown) {
+                    if (m_rebuilding || i >= m_lop_rows.size()) {
+                        return;
+                    }
+                    m_lop_rows[i].composing = wxString::FromUTF8(shown.toUtf8().constData());
+                    TouchNote(wxString::Format("LOP %d composing \"%s\"", static_cast<int>(i),
+                                               m_lop_rows[i].composing));
+                });
+            }
+#endif
             m_lop_grid->Add(row.value, 1, wxEXPAND);
         }
         row.time = new wxTextCtrl(p, wxID_ANY, "", wxDefaultPosition, wxDefaultSize, wxTE_PROCESS_ENTER);
@@ -1097,6 +1162,11 @@ void LopPanel::RebuildLopRows() {
                 }
                 if (!is_time) {
                     m_lop_rows[i].typed = field->GetValue();
+                    // Committed text is the truth; while digits are still
+                    // composing the value reads empty and this stays.
+                    if (!m_lop_rows[i].typed.empty()) {
+                        m_lop_rows[i].composing.clear();
+                    }
                     TouchNote(wxString::Format("LOP %d text \"%s\"", static_cast<int>(i), m_lop_rows[i].typed));
                 }
                 double value = 0;
@@ -1178,6 +1248,7 @@ bool LopPanel::FillLopRows() {
         if (row.value && row.value != focus && row.shown_value != state.value) {
             row.shown_value = state.value;
             row.typed = state.value;
+            row.composing.clear();
             row.value->ChangeValue(state.value);
             TouchNote(wxString::Format("LOP %d refilled \"%s\"", static_cast<int>(i), state.value));
             Flag(row.value, false);
@@ -1205,6 +1276,9 @@ void LopPanel::ApplyLopValue(size_t index) {
     if (text.empty() && !row.typed.empty()) {
         text = row.typed;  // the field lost what it showed (see CommitKeyboardText)
     }
+    if (text.empty() && !row.composing.empty()) {
+        text = row.composing;  // still uncommitted on the keyboard (ComposingWatch)
+    }
     double value = 0;
     const bool ok = ParseLopValue(row.type, text, value);
     Flag(row.value, !ok && !text.empty());
@@ -1213,6 +1287,7 @@ void LopPanel::ApplyLopValue(size_t index) {
     TouchNote(wxString::Format("LOP %d apply \"%s\" field \"%s\"%s%s", static_cast<int>(index), text, row.value->GetValue(),
                                ok ? "" : " invalid", send ? " sent" : ""));
     if (send) {
+        row.composing.clear();
         m_host->OnLopValue(static_cast<int>(index), value);
     }
 }
@@ -1512,7 +1587,11 @@ int LopPanel::ScrollRoom() const {
             bar = std::max(scroll_bar->width(), scroll_bar->sizeHint().width());
         }
         room = std::min(room, area->width() - bar);
-        if (QWidget* viewport = area->viewport()) {
+        // The viewport is only trusted once the bar is up (before that it
+        // read 98 px on the phone).
+        QScrollBar* scroll_bar = area->verticalScrollBar();
+        QWidget* viewport = area->viewport();
+        if (scroll_bar && scroll_bar->isVisible() && viewport && viewport->width() > bar) {
             room = std::min(room, viewport->width());
         }
     }
@@ -1540,10 +1619,32 @@ void LopPanel::NarrowToScrollRoom() {
     TouchNote(wxString::Format("width: panel %d scroll %d client %d wrap %d room %d content %d%s", GetSize().GetWidth(),
                                m_scroll->GetSize().GetWidth(), m_scroll->GetClientSize().GetWidth(), m_wrap, room,
                                m_scroll->GetSizer()->GetMinSize().GetWidth(), qt));
+    // Width wx lays out over but Qt hides under the bar: kept free.
+    int pad = m_bar_pad ? m_bar_pad->GetMinSize().GetWidth() : 0;
+#if defined(__WXQT__)
+    if (auto* area = qobject_cast<QAbstractScrollArea*>(m_scroll->GetHandle())) {
+        QScrollBar* scroll_bar = area->verticalScrollBar();
+        QWidget* viewport = area->viewport();
+        if (scroll_bar && viewport && scroll_bar->isVisible() && viewport->width() > scroll_bar->width()) {
+            pad = std::max(0, m_scroll->GetClientSize().GetWidth() - viewport->width());
+        } else if (scroll_bar && !scroll_bar->isVisible() && area->isVisible()) {
+            pad = 0;
+        }
+    }
+#endif
+    bool relayout = false;
+    if (m_bar_pad && pad != m_bar_pad->GetMinSize().GetWidth()) {
+        m_bar_pad->AssignSpacer(wxSize(pad, 0));
+        TouchNote(wxString::Format("width: bar kept free %d", pad));
+        relayout = true;
+    }
     if (room >= lop::ScalePx(80, ui) && room < m_wrap) {
         m_wrap = room;
         WrapStatus();
         FitTouchWidths();
+        relayout = true;
+    }
+    if (relayout) {
         m_scroll->GetSizer()->Layout();
         m_scroll->FitInside();
         RequestTouchRepaint();
