@@ -82,7 +82,7 @@ The **B**, **R**, **T** and **Fix** tiles sit under **Start from GPS** and
   (else the GPS) is taken. The line under the buttons says what to tap
   next, where the fix is, or why there is none.
 - Each LOP row shows its time, `⏱ hh:mm` from the PC clock; tap it and type
-  `hh:mm` to change it. **✕** removes the LOP.
+  `hh:mm` to change it. **×** removes the LOP.
 - **Fix** (`⌖`): records the fix as a chart mark, OpenCPN's **circle** mark, named
   with the fix time (`HHMM`, always shown), with its LOPs in the
   description. The fix time is the latest LOP time: take the slowest-changing

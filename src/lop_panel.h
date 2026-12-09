@@ -127,6 +127,7 @@ private:
         int type = 0;
         wxTextCtrl* value = nullptr;  // none for a transit
         wxTextCtrl* time = nullptr;   // "⏱ hh:mm"
+        wxButton* remove = nullptr;   // ×
         wxString shown_value;  // last value put in the field from the state
         wxString shown_time;
         wxString typed;        // the field's text at its last change (wxEVT_TEXT)

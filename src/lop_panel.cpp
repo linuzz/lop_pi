@@ -1145,11 +1145,13 @@ void LopPanel::RebuildLopRows() {
         row.time->SetName("LOP time");
         row.time->SetToolTip(_("Time of this LOP (PC clock); tap to type hh:mm"));
         m_lop_grid->Add(row.time, 0, wxEXPAND);
-        auto* remove = new wxButton(p, wxID_ANY, wxString::FromUTF8("\xE2\x9C\x95"), wxDefaultPosition,
-                                    wxDefaultSize, wxBU_EXACTFIT);  // ✕
+        // × (U+00D7): every font has it; Android drew ✕ as an empty box.
+        auto* remove = new wxButton(p, wxID_ANY, wxString::FromUTF8("\xC3\x97"), wxDefaultPosition,
+                                    wxDefaultSize, wxBU_EXACTFIT);
         remove->SetName("LOP remove");
         remove->SetToolTip(_("Remove this LOP"));
         m_lop_grid->Add(remove, 0, wxALIGN_CENTER_VERTICAL);
+        row.remove = remove;
         m_lop_rows.push_back(row);
 
         for (wxTextCtrl* field : {row.value, row.time}) {
@@ -1214,12 +1216,13 @@ void LopPanel::RebuildLopRows() {
         EnlargeForTouch(m_scroll, sizes);
         FitTouchWidths();  // EnlargeForTouch widened the rows again
         // Narrower than other fields so a row fits 360 dp: "235.5" and
-        // "⏱ 14:32"; ✕ square.
+        // "⏱ 14:32"; × square.
         for (LopRow& row : m_lop_rows) {
             if (row.value) {
                 row.value->SetMinSize(wxSize(lop::TouchPxInt(13.0, ui), sizes.button));
             }
             row.time->SetMinSize(wxSize(lop::TouchPxInt(16.0, ui), sizes.button));
+            row.remove->SetMinSize(wxSize(sizes.button, sizes.button));
         }
     } else {
         for (LopRow& row : m_lop_rows) {
