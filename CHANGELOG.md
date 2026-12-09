@@ -5,6 +5,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions:
 
 ## [Unreleased]
 
+## [0.2.4] - 2026-12-08
+
+### Fixed
+
+- Android: the panel's width beside the scroll bar is measured through Qt
+  (scroll area less its bar) and checked again whenever the panel is
+  resized. In 0.2.3 **Set here** and the **Fix** tile still ran under the
+  bar. The measured widths are written to `opencpn.log`.
+
 ## [0.2.3] - 2026-12-08
 
 ### Fixed
