@@ -106,7 +106,20 @@ void ShowSoftKeyboard(wxWindow* text) {
 #endif
 }
 
+// Android: the keyboard may still hold typed digits as uncommitted
+// (composing) text, shown in the field but not in its value; Qt drops it when
+// the field loses focus (0.2.2: bearing and range typed after a chart tap
+// never arrived). Commit it before the value is read or the keyboard closes.
+void CommitKeyboardText() {
+#if defined(__WXQT__)
+    if (QInputMethod* input = QGuiApplication::inputMethod()) {
+        input->commit();
+    }
+#endif
+}
+
 void HideSoftKeyboard(wxWindow* text) {
+    CommitKeyboardText();
 #if defined(__WXQT__)
     if (QWidget* widget = text ? text->GetHandle() : nullptr) {
         widget->clearFocus();
@@ -431,9 +444,11 @@ private:
     }
 
     // The icon at `side` pixels, corners cut on the frame's curve; greyed
-    // when disabled.
-    const wxBitmap& Icon(int side, int radius, bool enabled) {
-        const std::string key = std::to_string(side) + "r" + std::to_string(radius) + (enabled ? "e" : "d");
+    // when disabled, darker while pressed (the icon covers the whole frame,
+    // so a change of fill behind it would not show).
+    const wxBitmap& Icon(int side, int radius, bool enabled, bool pressed) {
+        const std::string key = std::to_string(side) + "r" + std::to_string(radius) +
+                                (enabled ? (pressed ? "p" : "e") : "d");
         auto found = m_cache.find(key);
         if (found == m_cache.end()) {
             wxBitmap bitmap = m_icon_source ? m_icon_source(side) : wxBitmap();
@@ -446,6 +461,12 @@ private:
                     image = image.ConvertToDisabled();
                     if (!image.HasAlpha()) {
                         image.InitAlpha();
+                    }
+                } else if (pressed) {
+                    unsigned char* rgb = image.GetData();
+                    const int count = image.GetWidth() * image.GetHeight() * 3;
+                    for (int i = 0; rgb && i < count; ++i) {
+                        rgb[i] = static_cast<unsigned char>(rgb[i] * 3 / 4);
                     }
                 }
                 const int w = image.GetWidth();
@@ -485,7 +506,11 @@ private:
         }
         const int border = std::max(1, FromDIP(1));
         const wxColour ink = enabled ? GetForegroundColour() : wxSystemSettings::GetColour(wxSYS_COLOUR_GRAYTEXT);
-        const wxColour edge = Shift(back, -70);
+        // Hover and press show on the frame's edge: highlight colour, twice
+        // as thick.
+        const bool lit = enabled && (m_hover || m_armed);
+        const wxColour edge = lit ? wxSystemSettings::GetColour(wxSYS_COLOUR_HIGHLIGHT) : Shift(back, -70);
+        const int edge_width = lit ? 2 * border : border;
         dc.SetFont(GetFont());
         const wxSize text = dc.GetTextExtent(m_caption.empty() ? wxString(" ") : m_caption);
         const int gap = FromDIP(4);
@@ -504,15 +529,17 @@ private:
         const int side = std::min(inner.width, inner.height);
         const int inner_radius = std::max(0, static_cast<int>(radius) - border);
         if (side > 4) {
-            const wxBitmap& icon = Icon(side, inner_radius, enabled);
+            const wxBitmap& icon = Icon(side, inner_radius, enabled, m_armed && enabled);
             if (icon.IsOk()) {
                 dc.DrawBitmap(icon, inner.x + (inner.width - icon.GetWidth()) / 2,
                               inner.y + (inner.height - icon.GetHeight()) / 2, true);
             }
         }
-        dc.SetPen(wxPen(edge, border));
+        wxRect ring = frame;
+        ring.Deflate(edge_width / 2);
+        dc.SetPen(wxPen(edge, edge_width));
         dc.SetBrush(*wxTRANSPARENT_BRUSH);
-        dc.DrawRoundedRectangle(outline, radius);
+        dc.DrawRoundedRectangle(ring, radius);
         dc.SetTextForeground(ink);
         dc.SetBackgroundMode(wxTRANSPARENT);
         dc.DrawText(m_caption, layout.text_x, layout.text_y);
@@ -780,6 +807,7 @@ LopPanel::LopPanel(wxWindow* parent, LopHost* host, const LopPanelValues& values
                         filter->Note(visible ? "keyboard shown" : "keyboard hidden");
                     }
                     if (!visible) {
+                        CommitKeyboardText();
                         ApplyAllNumbers();
                         ApplyLopFields();
                     }
@@ -1060,6 +1088,10 @@ void LopPanel::RebuildLopRows() {
                 if (m_rebuilding || i >= m_lop_rows.size()) {
                     return;
                 }
+                if (!is_time) {
+                    m_lop_rows[i].typed = field->GetValue();
+                    TouchNote(wxString::Format("LOP %d text \"%s\"", static_cast<int>(i), m_lop_rows[i].typed));
+                }
                 double value = 0;
                 const bool ok = is_time ? ParseLopTime(field->GetValue(), value)
                                         : ParseLopValue(m_lop_rows[i].type, field->GetValue(), value);
@@ -1138,7 +1170,9 @@ bool LopPanel::FillLopRows() {
         const LopRowState& state = m_lop_state.lops[i];
         if (row.value && row.value != focus && row.shown_value != state.value) {
             row.shown_value = state.value;
+            row.typed = state.value;
             row.value->ChangeValue(state.value);
+            TouchNote(wxString::Format("LOP %d refilled \"%s\"", static_cast<int>(i), state.value));
             Flag(row.value, false);
             changed = true;
         }
@@ -1158,14 +1192,27 @@ void LopPanel::ApplyLopValue(size_t index) {
     if (!m_host || m_rebuilding || m_rebuild_pending || index >= m_lop_rows.size() || !m_lop_rows[index].value) {
         return;
     }
+    CommitKeyboardText();
     LopRow& row = m_lop_rows[index];
-    const wxString text = row.value->GetValue();
+    wxString text = row.value->GetValue();
+    if (text.empty() && !row.typed.empty()) {
+        text = row.typed;  // the field lost what it showed (see CommitKeyboardText)
+    }
     double value = 0;
     const bool ok = ParseLopValue(row.type, text, value);
     Flag(row.value, !ok && !text.empty());
     double shown = 0;
-    if (ok && !(ParseLopValue(row.type, row.shown_value, shown) && shown == value)) {
+    const bool send = ok && !(ParseLopValue(row.type, row.shown_value, shown) && shown == value);
+    TouchNote(wxString::Format("LOP %d apply \"%s\" field \"%s\"%s%s", static_cast<int>(index), text, row.value->GetValue(),
+                               ok ? "" : " invalid", send ? " sent" : ""));
+    if (send) {
         m_host->OnLopValue(static_cast<int>(index), value);
+    }
+}
+
+void LopPanel::TouchNote(const wxString& text) {
+    if (auto* filter = static_cast<TouchPanelFilter*>(m_touch_filter.get())) {
+        filter->Note(text);
     }
 }
 
@@ -1436,5 +1483,24 @@ void LopPanel::KeepInsideWorkArea() {
     SetSize(sheet.x, sheet.y, sheet.width, sheet.height);
     Layout();
     m_scroll->FitInside();
+    // The room actually left beside the scroll bar (the Qt viewport): on the
+    // phone the frame and bar took ~45 dp more than estimated above, and the
+    // Fix tile, Set here and the row's remove buttons ran under the bar
+    // (0.2.2 on Android).
+    // Checked now and once more after the event loop, in case Qt sizes the
+    // viewport later.
+    auto narrow = [this, ui] {
+        const int room = m_scroll->GetClientSize().GetWidth() - 2 * FromDIP(6);
+        if (room >= lop::ScalePx(80, ui) && room < m_wrap) {
+            m_wrap = room;
+            WrapStatus();
+            FitTouchWidths();
+            m_scroll->GetSizer()->Layout();
+            m_scroll->FitInside();
+            RequestTouchRepaint();
+        }
+    };
+    narrow();
+    CallAfter(narrow);
     RequestTouchRepaint();
 }

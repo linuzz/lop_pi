@@ -126,11 +126,13 @@ private:
         wxTextCtrl* time = nullptr;   // "⏱ hh:mm"
         wxString shown_value;  // last value put in the field from the state
         wxString shown_time;
+        wxString typed;        // the field's text at its last change (wxEVT_TEXT)
     };
     void AddLopButtons(wxWindow* parent, wxSizer* body, int gap, double ui);
     void RebuildLopRows();
     bool FillLopRows();  // true if a field changed
     void ApplyLopValue(size_t index);
+    void TouchNote(const wxString& text);  // Android: a line in opencpn.log
     void ApplyLopTime(size_t index);
     void ApplyLopFields();
     void FitTouchWidths();  // touch: rows sized from the panel width
