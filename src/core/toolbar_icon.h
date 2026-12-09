@@ -20,4 +20,18 @@ std::string LopIconSvg(const char* plate, const char* glyph);
 // an SVG renderer.
 bool LopGlyphCovers(double x, double y);
 
+// Panel buttons for lines of position, same plate and glyph rules:
+// B (bearing: a line to an object), R (range: a circle round an object),
+// T (transit: two marks in line above the line), Fix (the fix mark: record
+// the fix; with Override GPS, own ship goes there too).
+enum class LopButton { Bearing = 0, Range = 1, Transit = 2, Fix = 3 };
+const char* LopButtonPath(LopButton which);
+std::string LopButtonSvg(LopButton which, const char* plate, const char* glyph);
+
+// The manual fix symbol for the chart mark: a dot in a circle (plotting
+// convention; neither INT 1 nor MSC.1/Circ.1609 has one), no plate, so the
+// chart shows around it. Same nanosvg rules.
+extern const char kFixMarkPath[];
+std::string FixMarkSvg(const char* colour);
+
 }  // namespace lop

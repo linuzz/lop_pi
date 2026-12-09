@@ -48,3 +48,53 @@ While **Override GPS** is checked, every chart has a yellow frame on all four si
 Request (2026-12-08): "It has to be user-friendly, with few clicks to get the position."
 
 Start from GPS: toolbar button, type the speed, check **Override GPS** (3 actions; with no starting point, the estimated position starts from the GPS). Point on the chart: toolbar button, **Set here**, tap the chart, check **Override GPS** (4 actions). Touch controls at least 7 mm on Android; buttons and fields of the same group the same size.
+
+Changes authorized by Linus:
+
+- 2026-12-08, 0.2.0 (issue #3): `lop_pi::MouseEventHook` gets one guard line at the top, `if (m_lop_armed) return LopTap(event);`, so chart taps for B, R and T reach the new `LopTap`; the Set here branch is unchanged. His words: "Yes", answering "authorize the two core changes" (cycle 002, gather check).
+- 2026-12-08, 0.2.0 (issue #3): the **Set here** button's armed label "Tap the chart" becomes "Tap chart", so it is not clipped at phone width; button size unchanged. His words: "Yes", as above.
+- 2026-12-08, 0.2.3 (issue #3): the half widths of **Start from GPS** and **Set here** come from the scroll window's real client width when that is less than the estimate (**Set here** ran under the scroll bar on the phone). His words: "1.ok", answering "Authorize the two core changes (LopIconButton hover/press; panel width from real client width)?" (cycle 002, 04).
+- 2026-12-08, 0.2.2 (issue #3): on touch screens (Android), **Start from GPS** and **Set here** each take half the panel width beside the scroll bar, still the same size as each other, same place and labels; desktop unchanged. Before, the row ran under the scroll bar at 360 dp. His words: "all approved including step 5" (step 5 of the 0.2.2 plan: this resize).
+
+<a id="v020-ldp"></a>
+## 0.2.0 — lines of position, LOP-first (in force)
+
+Request (2026-12-08, issue #3): "fixes 1-7 from methods.md"; the user picks the kind of fix, then the timing ("By default, it would use the times of the computer", or times typed by hand), then is helped to enter the chart point, bearing, distance; "prioritize more using icons and abbreviation / short texts than using full text for the buttons and for the functions." On the LOP-first flow: "Just make sure that all the methods can be done this way."
+
+Buttons **B**, **R**, **T** (icon and short label, full name in the tooltip). Tap one, tap the object on the chart (T: two marks), type the value; the next button saves it. R keeps the last object. Each LOP has a type, source, time and inputs; its time is the PC time, shown as `⏱ hh:mm`, typed over by hand. A fix appears where the last two LOPs cross (methods 1-7), nearest the DR position. LOPs, objects and the fix are drawn on the chart with Override GPS on or off.
+
+Where: `lop::Lop`, `lop::FixFromLops`, `lop::LopTrace` (`src/core/lop.cpp`); `LopPanel::AddLopButtons`, `LopPanel::RebuildLopRows` (`src/lop_panel.cpp`); `lop_pi::OnLopAdd`, `lop_pi::LopTap`, `lop_pi::DrawLops` (`src/lop_pi.cpp`); `lop::DrawLopsDC`, `lop::DrawLopsGL` (`src/overlay_draw.cpp`).
+
+<a id="v020-navio"></a>
+## 0.2.0 — own ship to the fix (superseded by [0.2.1, fix as a mark](#v021-marca))
+
+Request (2026-12-08, issue #3): "'set own ship from fix'"; one button, which also starts a new DR from the fix. Owner (2026-12-08, plan approval): the plugin never turns Override GPS on; with Override off, fixes are only recorded on screen as a check on the GPS.
+
+**Ship** (`⌖→⛴`) moves own ship to the fix and DR runs on from the fix time. Enabled only with a fix and with **Override GPS** checked.
+
+Where: `lop_pi::OnFixToShip`, `lop_pi::StartAtFix` (`src/lop_pi.cpp`).
+
+<a id="v021-marca"></a>
+## 0.2.1 — fix recorded as a mark (in force)
+
+Request (2026-12-08, issue #3): "I need manual position fixes even with override GPS off. these positions have to be recorded as marks with the manual position fix symbol"; "the mark has to record visibly the time of the position fix in HHMM format". Fix time: the latest LOP time (owner's "yes", 2026-12-08; the fastest-changing-LOP rule of p. 141 goes to cycle 004). Supersedes [0.2.0, own ship to the fix](#v020-navio), and the 0.2.0 rule that with Override off a fix is only shown on screen.
+
+**Fix** (`⌖`), enabled whenever there is a fix, records a permanent OpenCPN mark at the fix: a dot in a circle (no INT 1 or MSC.1/Circ.1609 symbol exists), named with the fix time as `HHMM`, name always shown, LOPs in the description. With **Override GPS** checked, own ship also goes to the fix and DR runs on from the fix time. The plugin never checks Override GPS.
+
+Where: `lop_pi::OnFix`, `lop_pi::RecordFixMark`, `lop_pi::StartAtFix` (`src/lop_pi.cpp`); `lop::FixMarkSvg` (`src/core/toolbar_icon.cpp`).
+
+Changes:
+- 2026-12-08, 0.2.5 (issue #3): `lop_pi::RecordFixMark` uses OpenCPN's own **circle** mark icon; the plugin no longer registers its own fix symbol (`lop::FixMarkSvg` stays for the **Fix** tile's tests). His words: "also the mark used for the position fix, should be the \"circle\" it is already available in original OpenCPN" (cycle 002, 04).
+
+<a id="v022-blocos"></a>
+## 0.2.2 — LOP buttons as NavTools tiles (in force)
+
+Request (2026-12-08, issue #3): "icons are too small, also they needed to follow the same brand deck rules of the rullercompass, including size, buttons with rounded corners, text under the button"; "buttons with icons on android will have to be smaller than the buttons on NavTool, no need to be that big. it is fine the size of the icons on the left bar".
+
+**B**, **R**, **T** and **Fix** are tiles as in NavTools (`ModeIconButton`, brand rules of NavTools cycles 004-005): a frame with rounded corners (6 DIP) that the icon fills, the caption under it, all four the same size. Desktop: 48 DIP frame. Android: the icon at OpenCPN's toolbar icon size (32 px × its GUI tool scale), the tile at least 7 mm, the four sharing the panel width.
+
+Where: `LopIconButton`, `LopPanel::AddLopButtons`, `LopPanel::FitTouchWidths` (`src/lop_panel.cpp`); `lop::LayoutIconButton`, `lop::RoundedSquareAlpha` (`src/core/icon_button_layout.h`); `lop_pi::ToolIconPx`.
+
+Changes:
+- 2026-12-08, 0.2.3 (issue #3): `LopIconButton` shows hover and press. The frame's edge turns the highlight colour at double width, and a pressed icon is drawn 25% darker. Before, only the fill behind the opaque icon changed, so nothing showed. His words: "1.ok", answering "Authorize the two core changes (LopIconButton hover/press; panel width from real client width)?" (cycle 002, 04).
+- 2026-12-08, 0.2.3 (issue #3): on touch, `LopPanel::KeepInsideWorkArea` narrows the width the tiles share to the scroll window's real client width when that is less than the estimate. On the phone the Fix tile and each LOP row's ✕ ran under the scroll bar. 0.2.4: the room is measured through Qt (scroll area width less its bar, at most the viewport) and checked again on each resize (`LopPanel::NarrowToScrollRoom`), because wxQt's client size still counted the bar. 0.2.5: the 0.2.4 log showed wx laying the content out over 1078 px for a 934 px viewport, so the bar's width is kept free by a spacer on the right (`m_bar_pad`). This is the same authorized change, made to work. His words: "1.ok", answering "Authorize the two core changes (LopIconButton hover/press; panel width from real client width)?" (cycle 002, 04).

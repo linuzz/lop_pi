@@ -5,6 +5,93 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions:
 
 ## [Unreleased]
 
+## [0.2.6] - 2026-12-09
+
+### Fixed
+
+- Android: a bearing or range typed in a LOP row is no longer lost. wx
+  faked the grey hint ("bearing °") on Android and hid the typed digits
+  from the plugin; the LOP, Lat and Lon fields now use Qt's own hint.
+- The remove button of a LOP row shows × and is square on touch; Android
+  drew ✕ as an empty box.
+
+## [0.2.5] - 2026-12-08
+
+### Fixed
+
+- Android: the scroll bar's width is kept free on the right of the panel.
+  wxQt laid the content out across the bar (1078 px for a 934 px view), so
+  **Set here** and the **Fix** tile still ran under it in 0.2.4.
+- Android: a bearing or range typed in a LOP row reaches the plugin even
+  while the keyboard still holds the digits as uncommitted text (the field
+  showed them, its value stayed empty). Keyboard predictions are off for
+  number fields.
+
+### Changed
+
+- The fix mark uses OpenCPN's own **circle** mark icon instead of the
+  plugin's dot-in-a-circle symbol.
+
+## [0.2.4] - 2026-12-08
+
+### Fixed
+
+- Android: the panel's width beside the scroll bar is measured through Qt
+  (scroll area less its bar) and checked again whenever the panel is
+  resized. In 0.2.3 **Set here** and the **Fix** tile still ran under the
+  bar. The measured widths are written to `opencpn.log`.
+
+## [0.2.3] - 2026-12-08
+
+### Fixed
+
+- Android: a bearing or range typed after tapping the object on the chart
+  was lost when the keyboard closed. The keyboard's pending text is now
+  committed before the value is read. Each LOP row's text and applied value
+  are written to `opencpn.log`.
+- Android: the **Fix** tile, the right part of **Set here** and each LOP
+  row's remove button no longer run under the scroll bar. The width comes
+  from the panel's real room beside the bar.
+- Desktop: the **B**, **R**, **T** and **Fix** tiles show hover and press.
+  The frame's edge lights up, and a pressed icon darkens.
+
+## [0.2.2] - 2026-12-08
+
+### Changed
+
+- **B**, **R**, **T** and **Fix** are NavTools-style tiles: a rounded frame
+  filled by the icon, the caption under it; 48 DIP on desktop, the size of
+  OpenCPN's toolbar icons on Android. They follow day, dusk and night.
+- Android: the tiles and **Start from GPS** / **Set here** fit the panel
+  width; nothing runs under the scroll bar at 360 dp.
+
+## [0.2.1] - 2026-12-08
+
+### Changed
+
+- **Ship** is now **Fix** (`⌖`), enabled whenever there is a fix. Each tap
+  records the fix as a permanent chart mark: a dot in a circle, named with
+  the fix time as `HHMM` (always shown) and described by its LOPs. With
+  **Override GPS** checked, own ship also goes to the fix and DR runs on
+  from it; with it off, own ship stays on the GPS.
+
+## [0.2.0] - 2026-12-08
+
+### Added
+
+- Lines of position: **B** (bearing), **R** (range) and **T** (transit)
+  buttons; tap the object on the chart, type the value. A fix appears where
+  two LOPs cross (methods 1-7, Miguens Vol. I pp. 122-127).
+- Each LOP takes the PC time, shown as `⏱ hh:mm`; tap it to type a time.
+- LOPs, tapped objects and the fix are drawn on the chart, with
+  **Override GPS** on or off.
+- **Ship**: own ship to the fix, and DR starts from it. Only while
+  **Override GPS** is checked; the plugin never checks it.
+
+### Changed
+
+- The armed **Set here** label is "Tap chart" (was clipped on phones).
+
 ## [0.1.2] - 2026-12-08
 
 ### Changed

@@ -35,6 +35,58 @@ std::string LopIconSvg(const char* plate, const char* glyph) {
     return svg;
 }
 
+// Each path: filled shapes that do not overlap, so evenodd only cuts rings.
+const char* LopButtonPath(LopButton which) {
+    switch (which) {
+        case LopButton::Bearing:
+            // Object (r 3.5 at 24, 8) and a 2.4-wide line from (5, 27)
+            // stopping short of it.
+            return "M20.5 8A3.5 3.5 0 1 1 27.5 8A3.5 3.5 0 1 1 20.5 8Z "
+                   "M4.15 26.15L19.55 10.75L21.25 12.45L5.85 27.85Z";
+        case LopButton::Range:
+            // Ring r 11-13 round an object (r 3) at the centre.
+            return "M3 16A13 13 0 1 1 29 16A13 13 0 1 1 3 16Z M5 16A11 11 0 1 1 27 16A11 11 0 1 1 5 16Z "
+                   "M13 16A3 3 0 1 1 19 16A3 3 0 1 1 13 16Z";
+        case LopButton::Transit:
+            // Rear mark (r 3 at 16, 6), front mark (r 3 at 16, 15), and the
+            // line the ship is on, below them.
+            return "M13 6A3 3 0 1 1 19 6A3 3 0 1 1 13 6Z M13 15A3 3 0 1 1 19 15A3 3 0 1 1 13 15Z "
+                   "M15 20H17V30H15Z";
+        case LopButton::Fix:
+        default:
+            return kFixMarkPath;
+    }
+}
+
+// Ring r 9-12 and a dot r 3.5 round (16, 16).
+const char kFixMarkPath[] =
+    "M4 16A12 12 0 1 1 28 16A12 12 0 1 1 4 16Z M7 16A9 9 0 1 1 25 16A9 9 0 1 1 7 16Z "
+    "M12.5 16A3.5 3.5 0 1 1 19.5 16A3.5 3.5 0 1 1 12.5 16Z";
+
+std::string FixMarkSvg(const char* colour) {
+    std::string svg =
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\" viewBox=\"0 0 32 32\">"
+        "<path fill=\"";
+    svg += colour;
+    svg += "\" fill-rule=\"evenodd\" d=\"";
+    svg += kFixMarkPath;
+    svg += "\"/></svg>";
+    return svg;
+}
+
+std::string LopButtonSvg(LopButton which, const char* plate, const char* glyph) {
+    std::string svg =
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\" viewBox=\"0 0 32 32\">"
+        "<rect x=\"-1\" y=\"-1\" width=\"34\" height=\"34\" fill=\"";
+    svg += plate;
+    svg += "\"/><path fill=\"";
+    svg += glyph;
+    svg += "\" fill-rule=\"evenodd\" d=\"";
+    svg += LopButtonPath(which);
+    svg += "\"/></svg>";
+    return svg;
+}
+
 namespace {
 
 struct Box {

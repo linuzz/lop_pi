@@ -34,3 +34,4 @@ void RunIconTests();
 void RunDrTests();
 void RunNmeaTests();
 void RunOverrideTests();
+void RunLopTests();

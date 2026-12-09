@@ -66,6 +66,34 @@ The **LOP** toolbar button opens the panel. The button stays checked while
 - Each new value starts a new leg. An invalid value turns red and the
   previous one stays in force. `.` and `,` are the same separator.
 
+### Fixes from lines of position
+
+The **B**, **R**, **T** and **Fix** tiles sit under **Start from GPS** and
+**Set here**; hold the pointer on one for its full name.
+
+
+- **B** (bearing): tap **B**, tap the object on the chart, type the true
+  bearing from the ship to it.
+- **R** (range): tap **R**, then the object (or keep the last one), type the
+  range in NM.
+- **T** (transit): tap **T**, then the two marks seen in line.
+- Tapping the next button saves the LOP being typed. A fix appears where
+  the last two LOPs cross; of two crossings, the one nearest the DR position
+  (else the GPS) is taken. The line under the buttons says what to tap
+  next, where the fix is, or why there is none.
+- Each LOP row shows its time, `⏱ hh:mm` from the PC clock; tap it and type
+  `hh:mm` to change it. **×** removes the LOP.
+- **Fix** (`⌖`): records the fix as a chart mark, OpenCPN's **circle** mark, named
+  with the fix time (`HHMM`, always shown), with its LOPs in the
+  description. The fix time is the latest LOP time: take the slowest-changing
+  LOPs first (Miguens Vol. I p. 141). With **Override GPS** checked, own ship
+  also goes to the fix and DR runs on from it; with it off, own ship stays
+  on the GPS. Marks are edited or deleted in the Route & Mark Manager.
+- Actions with **Override GPS** checked (digits not counted): two bearings
+  6 (toolbar, **B**, object, **B**, object, **Fix**); bearing and range of
+  one object 5 (toolbar, **B**, object, **R**, **Fix**).
+- LOPs are cleared when the panel closes.
+
 While **Override GPS** is checked, a yellow frame and the label
 **GPS OVERRIDDEN** stay on every chart, and OpenCPN receives the checked
 position as estimated (or manual, for a stationary point). To do this the
@@ -76,7 +104,7 @@ a crash, at the next start. When the priority changes, OpenCPN shows its
 own warning. **Override GPS** always starts unchecked.
 
 Limitations of this version: set and drift is not calculated from observed
-positions (cycle 002); with **Override GPS** active, **Start from GPS** is
+positions yet (next version); with **Override GPS** active, **Start from GPS** is
 disabled (OpenCPN only hands the plugin the position it sent itself);
 another plugin that also sends RMC through `PushNMEABuffer` shares the same
 `virtual` source.

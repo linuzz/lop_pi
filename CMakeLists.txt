@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
 
-project(lop_pi VERSION 0.1.2 LANGUAGES CXX)
+project(lop_pi VERSION 0.2.6 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -32,7 +32,7 @@ set(LOP_PKG_VERSION "${PROJECT_VERSION}${LOP_VERSION_SUFFIX}")
 
 find_package(Python3 COMPONENTS Interpreter REQUIRED)
 
-add_library(lop_core STATIC src/core/toolbar_icon.cpp src/core/dr.cpp src/core/nmea_out.cpp src/core/priority_maps.cpp)
+add_library(lop_core STATIC src/core/toolbar_icon.cpp src/core/dr.cpp src/core/nmea_out.cpp src/core/priority_maps.cpp src/core/lop.cpp)
 target_include_directories(lop_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src/core")
 if(MSVC)
   target_compile_options(lop_core PRIVATE /utf-8 /W4 /EHsc)
@@ -42,7 +42,7 @@ endif()
 
 if(LOP_BUILD_TESTS)
   enable_testing()
-  add_executable(lop_tests tests/test_main.cpp tests/test_icon.cpp tests/test_dr.cpp tests/test_nmea.cpp tests/test_override.cpp)
+  add_executable(lop_tests tests/test_main.cpp tests/test_icon.cpp tests/test_dr.cpp tests/test_nmea.cpp tests/test_override.cpp tests/test_lop.cpp)
   target_link_libraries(lop_tests PRIVATE lop_core)
   target_compile_definitions(lop_tests PRIVATE LOP_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
   if(MSVC)
@@ -118,6 +118,7 @@ if(LOP_BUILD_PLUGIN)
                              "${CMAKE_CURRENT_SOURCE_DIR}/libs/opencpn-api")
   if(ANDROID)
     target_include_directories(lop_pi BEFORE PRIVATE
+                               "${CMAKE_CURRENT_SOURCE_DIR}/android/qt_stubs"
                                "${_wx_setup_dir}"
                                "${_android_root}/wxWidgets/include"
                                "${_qt_base}/include"

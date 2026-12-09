@@ -5,6 +5,7 @@ int main() {
     RunDrTests();
     RunNmeaTests();
     RunOverrideTests();
+    RunLopTests();
     const int failures = ::lop_test::Failures();
     if (failures != 0) {
         std::fprintf(stderr, "%d check(s) failed\n", failures);

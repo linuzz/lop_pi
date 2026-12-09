@@ -9,9 +9,11 @@
 #include <wx/fileconf.h>
 #include <wx/file.h>
 #include <wx/filename.h>
+#include <wx/geometry.h>
 #include <wx/image.h>
 #include <wx/settings.h>
 #include <wx/time.h>
+#include <wx/datetime.h>
 #include <wx/timer.h>
 #include <wx/window.h>
 
@@ -182,8 +184,8 @@ bool lop_pi::DeInit() {
 int lop_pi::GetAPIVersionMajor() { return 1; }
 int lop_pi::GetAPIVersionMinor() { return 18; }
 int lop_pi::GetPlugInVersionMajor() { return 0; }
-int lop_pi::GetPlugInVersionMinor() { return 1; }
-int lop_pi::GetPlugInVersionPatch() { return 2; }
+int lop_pi::GetPlugInVersionMinor() { return 2; }
+int lop_pi::GetPlugInVersionPatch() { return 6; }
 int lop_pi::GetPlugInVersionPost() { return 0; }
 const char* lop_pi::GetPlugInVersionPre() { return ""; }
 const char* lop_pi::GetPlugInVersionBuild() { return ""; }
@@ -255,6 +257,7 @@ void lop_pi::ShowPanel(bool show) {
     if (!show) {
         m_set_here_armed = false;
         m_set_here_pressed = false;
+        ClearLops();  // LOPs live only while the panel is open
     }
     // The toolbar button shows whether the panel is open, as in NavTools
     // (owner, 2026-12-08). The override has its own border and label.
@@ -272,6 +275,9 @@ void lop_pi::SetColorScheme(PI_ColorScheme scheme) {
         if (ToolbarIconsReady(icons)) {
             SetToolbarToolBitmapsSVG(m_tool_id, icons.normal, icons.rollover, icons.toggled);
         }
+    }
+    if (m_panel) {
+        m_panel->RestyleIcons();  // LOP tiles follow day, dusk and night
     }
     RefreshCanvases();
 }
@@ -444,22 +450,86 @@ bool lop_pi::DrawBorder(wxDC* dc, PlugIn_ViewPort* viewport, int canvas_index) {
     return true;
 }
 
-bool lop_pi::RenderOverlay(wxDC& dc, PlugIn_ViewPort* viewport) { return DrawBorder(&dc, viewport, 0); }
+// LOPs, tapped objects and the fix, drawn with Override GPS on or off (a fix
+// with Override off is a check on the GPS).
+bool lop_pi::DrawLops(wxDC* dc, PlugIn_ViewPort* viewport, int canvas_index) {
+    if (m_lops.empty() || !viewport || viewport->pix_width <= 0 || viewport->pix_height <= 0) {
+        return false;
+    }
+    auto to_px = [viewport](lop::LatLon at) {
+        wxPoint2DDouble p;
+        GetDoubleCanvasPixLL(viewport, &p, at.lat, at.lon);
+        return lop::LopPx{p.m_x, p.m_y};
+    };
+    // Lines long enough to cross the screen from wherever their object is.
+    double screen_nm = 20;
+    if (viewport->view_scale_ppm > 0) {
+        screen_nm = std::hypot(viewport->pix_width, viewport->pix_height) / viewport->view_scale_ppm / 1852.0;
+    }
+    const lop::LatLon centre{viewport->clat, viewport->clon};
+    lop::LopOverlay overlay;
+    for (const lop::Lop& line : m_lops) {
+        const double to_centre = line.has_object ? lop::RhumbInverse(line.object, centre).distance_nm : 0.0;
+        const double length_nm = std::max(0.5, std::min(1000.0, screen_nm + to_centre));
+        const std::vector<lop::LatLon> trace = lop::LopTrace(line, length_nm);
+        if (!trace.empty()) {
+            std::vector<lop::LopPx> px;
+            px.reserve(trace.size());
+            for (const lop::LatLon& at : trace) {
+                px.push_back(to_px(at));
+            }
+            overlay.lines.push_back(px);
+        }
+        if (line.has_object) {
+            overlay.marks.push_back(to_px(line.object));
+        }
+        if (line.has_object2) {
+            overlay.marks.push_back(to_px(line.object2));
+        }
+    }
+    if (m_fix.status == lop::FixStatus::Ok) {
+        overlay.has_fix = true;
+        overlay.fix = to_px(m_fix.at);
+    }
+    double scale = 1.0;
+    if (wxWindow* canvas = canvas_index >= 0 ? GetCanvasByIndex(canvas_index) : nullptr) {
+        scale = canvas->GetContentScaleFactor();
+    }
+    if (kTouchInput) {
+        scale = std::max(scale, UiScale());
+    }
+    if (dc) {
+        lop::DrawLopsDC(*dc, overlay, SchemeFrom(m_scheme), scale);
+    } else {
+        lop::DrawLopsGL(viewport->pix_width, viewport->pix_height, overlay, SchemeFrom(m_scheme), scale);
+    }
+    return true;
+}
 
-bool lop_pi::RenderGLOverlay(wxGLContext*, PlugIn_ViewPort* viewport) { return DrawBorder(nullptr, viewport, 0); }
+bool lop_pi::RenderOverlay(wxDC& dc, PlugIn_ViewPort* viewport) {
+    const bool lops = DrawLops(&dc, viewport, 0);
+    return DrawBorder(&dc, viewport, 0) || lops;
+}
+
+bool lop_pi::RenderGLOverlay(wxGLContext*, PlugIn_ViewPort* viewport) {
+    const bool lops = DrawLops(nullptr, viewport, 0);
+    return DrawBorder(nullptr, viewport, 0) || lops;
+}
 
 bool lop_pi::RenderOverlayMultiCanvas(wxDC& dc, PlugIn_ViewPort* viewport, int canvas_index, int priority) {
     if (priority != OVERLAY_LEGACY && priority != -1) {
         return false;
     }
-    return DrawBorder(&dc, viewport, canvas_index);
+    const bool lops = DrawLops(&dc, viewport, canvas_index);
+    return DrawBorder(&dc, viewport, canvas_index) || lops;
 }
 
 bool lop_pi::RenderGLOverlayMultiCanvas(wxGLContext*, PlugIn_ViewPort* viewport, int canvas_index, int priority) {
     if (priority != OVERLAY_LEGACY && priority != -1) {
         return false;
     }
-    return DrawBorder(nullptr, viewport, canvas_index);
+    const bool lops = DrawLops(nullptr, viewport, canvas_index);
+    return DrawBorder(nullptr, viewport, canvas_index) || lops;
 }
 
 bool lop_pi::OnOverride(bool on) {
@@ -516,6 +586,7 @@ void lop_pi::OnDrift(double knots) {
 // "Set here": the next tap or click on the chart is the DR start point. The
 // press and the release are both taken, so the chart does not pan.
 bool lop_pi::MouseEventHook(wxMouseEvent& event) {
+    if (m_lop_armed) return LopTap(event);
     if (!m_set_here_armed) {
         return false;
     }
@@ -542,6 +613,59 @@ bool lop_pi::MouseEventHook(wxMouseEvent& event) {
     return true;
 }
 
+// A chart tap while B, R or T waits for its object: the tap is the object
+// (B, R) or the next mark (T). As with Set here, the press and the release
+// are both taken so the chart does not pan. API 1.18 has no charted-object
+// query, so the tapped point is the object.
+bool lop_pi::LopTap(wxMouseEvent& event) {
+    if (m_set_here_armed || m_lops.empty()) {
+        // Set here was armed after B/R/T: it wins, through its own branch.
+        m_lop_armed = false;
+        m_lop_pressed = false;
+        OnStateChanged();
+        return MouseEventHook(event);
+    }
+    if (event.LeftDown() || event.LeftDClick()) {
+        m_lop_pressed = true;
+        return true;
+    }
+    if (!event.LeftUp() || !m_lop_pressed) {
+        return event.Dragging();
+    }
+    m_lop_pressed = false;
+    auto found = m_viewports.find(std::max(0, GetCanvasIndexUnderMouse()));
+    if (found == m_viewports.end()) {
+        found = m_viewports.begin();
+    }
+    if (found == m_viewports.end()) {
+        return true;
+    }
+    lop::LatLon at;
+    GetCanvasLLPix(&found->second, wxPoint(event.GetX(), event.GetY()), &at.lat, &at.lon);
+    lop::Lop& line = m_lops.back();
+    if (line.type == lop::LopType::Transit && m_lop_mark == 0) {
+        line.has_object = true;
+        line.object = at;
+        line.has_object2 = false;
+        m_lop_mark = 1;
+    } else if (line.type == lop::LopType::Transit) {
+        line.has_object2 = true;
+        line.object2 = at;
+        // Both marks on one point: stay armed for a second mark.
+        m_lop_armed = lop::CheckLop(line) == lop::LopStatus::SameMarks;
+    } else {
+        line.has_object = true;
+        line.object = at;
+        m_lop_armed = false;
+        m_lop_focus_row = static_cast<int>(m_lops.size()) - 1;
+        ++m_lop_focus_serial;  // the panel puts the cursor in the value field
+    }
+    UpdateFix();
+    RefreshCanvases();
+    OnStateChanged();
+    return true;
+}
+
 double lop_pi::UiScale() const {
     if (!kTouchInput) {
         return 1.0;
@@ -550,6 +674,217 @@ double lop_pi::UiScale() const {
     int height_px = 0;
     wxDisplaySize(&width_px, &height_px);
     return lop::TouchScaleFromDisplayDims(width_px, height_px, PlugInGetDisplaySizeMM());
+}
+
+void lop_pi::StartAtFix(lop::LatLon where, double time_s) {
+    m_dr.Start(where, time_s);
+    m_start_source = StartSource::Fix;
+    ++m_start_serial;
+    const double now = NowSeconds();
+    m_dr.Advance(now, CurrentMotion(now));
+    if (m_override) {
+        Feed(now);
+    }
+    OnStateChanged();
+}
+
+lop::LatLon lop_pi::FixReference() const {
+    if (m_dr.started()) {
+        return m_dr.position();
+    }
+    if (m_gps_valid) {
+        return m_gps;
+    }
+    if (!m_viewports.empty()) {
+        const PlugIn_ViewPort& viewport = m_viewports.begin()->second;
+        return {viewport.clat, viewport.clon};
+    }
+    return m_lops.empty() ? lop::LatLon{} : m_lops.back().object;
+}
+
+void lop_pi::UpdateFix() { m_fix = lop::FixFromLops(m_lops, FixReference()); }
+
+void lop_pi::ClearLops() {
+    if (m_lops.empty() && !m_lop_armed) {
+        return;
+    }
+    m_lops.clear();
+    m_lop_armed = false;
+    m_lop_pressed = false;
+    m_lops_used = false;
+    ++m_lop_serial;
+    UpdateFix();
+    RefreshCanvases();
+}
+
+// B, R or T: a new LOP at the PC time, waiting for its object on the chart.
+// An earlier one still without an object is replaced. R keeps the last
+// object (bearing and range of one object, method 6) unless the chart is
+// tapped.
+void lop_pi::OnLopAdd(int type) {
+    if (type < 0 || type > 2) {
+        return;
+    }
+    if (m_lops_used) {
+        m_lops.clear();
+        m_lops_used = false;
+    }
+    // An unfinished last LOP (no object, or a transit with one mark) is
+    // replaced.
+    if (!m_lops.empty() && (!m_lops.back().has_object ||
+                            (m_lops.back().type == lop::LopType::Transit && !m_lops.back().has_object2))) {
+        m_lops.pop_back();
+    }
+    constexpr size_t kMaxLops = 8;
+    if (m_lops.size() >= kMaxLops) {
+        m_lops.erase(m_lops.begin());
+    }
+    lop::Lop line;
+    line.type = static_cast<lop::LopType>(type);
+    line.time_s = NowSeconds();
+    if (line.type == lop::LopType::Range && !m_lops.empty() && m_lops.back().has_object &&
+        m_lops.back().type != lop::LopType::Transit) {
+        line.has_object = true;
+        line.object = m_lops.back().object;
+    }
+    m_lops.push_back(line);
+    m_lop_armed = true;
+    m_lop_pressed = false;
+    m_lop_mark = 0;
+    m_set_here_armed = false;
+    m_set_here_pressed = false;
+    ++m_lop_serial;
+    if (line.has_object) {
+        m_lop_focus_row = static_cast<int>(m_lops.size()) - 1;
+        ++m_lop_focus_serial;
+    }
+    UpdateFix();
+    RefreshCanvases();
+    OnStateChanged();
+}
+
+void lop_pi::OnLopValue(int index, double value) {
+    if (index < 0 || static_cast<size_t>(index) >= m_lops.size()) {
+        return;
+    }
+    m_lops[index].has_value = true;
+    m_lops[index].value = value;
+    UpdateFix();
+    RefreshCanvases();
+    OnStateChanged();
+}
+
+void lop_pi::OnLopTime(int index, double time_s) {
+    if (index < 0 || static_cast<size_t>(index) >= m_lops.size()) {
+        return;
+    }
+    m_lops[index].time_s = time_s;
+    UpdateFix();
+    OnStateChanged();
+}
+
+void lop_pi::OnLopRemove(int index) {
+    if (index < 0 || static_cast<size_t>(index) >= m_lops.size()) {
+        return;
+    }
+    if (static_cast<size_t>(index) + 1 == m_lops.size()) {
+        m_lop_armed = false;
+        m_lop_pressed = false;
+    }
+    m_lops.erase(m_lops.begin() + index);
+    ++m_lop_serial;
+    UpdateFix();
+    RefreshCanvases();
+    OnStateChanged();
+}
+
+// Fix (⌖): the fix is recorded as a mark, with Override GPS on or off
+// (owner, 2026-12-08). With Override on, own ship goes to the fix too and DR
+// runs on from it; the plugin never turns Override on.
+void lop_pi::OnFix() {
+    m_lop_armed = false;
+    m_lop_pressed = false;
+    UpdateFix();
+    if (m_fix.status != lop::FixStatus::Ok) {
+        OnStateChanged();
+        return;
+    }
+    RecordFixMark();
+    m_lops_used = true;
+    if (m_override) {
+        StartAtFix(m_fix.at, m_fix.time_s);
+    } else {
+        OnStateChanged();
+    }
+    RefreshCanvases();
+}
+
+namespace {
+
+wxString LopSummary(const lop::Lop& line) {
+    switch (line.type) {
+        case lop::LopType::Bearing:
+            return wxString::Format(_("B %s"), wxString::FromCDouble(line.value, 1)) + wxString::FromUTF8("\xC2\xB0");
+        case lop::LopType::Range:
+            return wxString::Format(_("R %s NM"), wxString::FromCDouble(line.value, 2));
+        case lop::LopType::Transit:
+        default:
+            return _("T");
+    }
+}
+
+}  // namespace
+
+void lop_pi::RecordFixMark() {
+    if (m_fix_recorded && m_recorded_fix.time_s == m_fix.time_s && m_recorded_fix.at.lat == m_fix.at.lat &&
+        m_recorded_fix.at.lon == m_fix.at.lon) {
+        return;  // same fix: a second tap adds no second mark
+    }
+    m_fix_recorded = true;
+    m_recorded_fix = m_fix;
+    // Label HHMM (owner: the time shows on the mark), local PC time as on
+    // the LOP rows.
+    const wxString name = wxDateTime(static_cast<time_t>(m_fix.time_s)).Format("%H%M");
+    // OpenCPN's own "circle" mark (owner, 2026-12-08: "the mark used for the
+    // position fix, should be the \"circle\" it is already available in
+    // original OpenCPN").
+    PlugIn_Waypoint_Ex waypoint(m_fix.at.lat, m_fix.at.lon, wxString("circle"), name, GetNewGUID(), 1e9, true);
+    wxString description = _("Manual fix (LOP):");
+    for (const int index : {m_fix.first, m_fix.second}) {
+        if (index >= 0 && static_cast<size_t>(index) < m_lops.size()) {
+            description += " " + LopSummary(m_lops[index]);
+        }
+    }
+    waypoint.m_MarkDescription = description;
+    waypoint.IsNameVisible = true;
+    waypoint.IsVisible = true;
+    AddSingleWaypointEx(&waypoint, true);
+}
+
+// OpenCPN draws its toolbar icons at 32 px times its GUI tool scale.
+int lop_pi::ToolIconPx() const {
+    const double factor = GetOCPNGUIToolScaleFactor_PlugIn();
+    const double scale = std::isfinite(factor) && factor > 0 ? factor : 1.0;
+    return std::max(16, static_cast<int>(std::lround(32.0 * scale)));
+}
+
+wxBitmap lop_pi::LopIcon(int which, int px) {
+    if (which < 0 || which > 3 || px <= 0) {
+        return wxBitmap();
+    }
+    const ToolbarPalette palette = PaletteFor(m_scheme);
+    // The size is in the name too: OpenCPN caches the bitmap by file path.
+    const wxString name = wxString::Format("lop_%s_button%d_%s%d.svg", wxString::FromUTF8(LOP_VERSION), which,
+                                           wxString::FromUTF8(palette.infix), px);
+    wxFileName file(wxFileName::GetTempDir(), name);
+    wxFile output(file.GetFullPath(), wxFile::write);
+    if (!output.IsOpened()) {
+        return wxBitmap();
+    }
+    const std::string svg = lop::LopButtonSvg(static_cast<lop::LopButton>(which), palette.plate, palette.glyph);
+    output.Write(wxString::FromUTF8(svg.c_str(), svg.size()));
+    output.Close();
+    return GetBitmapFromSVGFile(file.GetFullPath(), static_cast<unsigned int>(px), static_cast<unsigned int>(px));
 }
 
 void lop_pi::OnStateChanged() {
@@ -587,6 +922,9 @@ LopPanelState lop_pi::PanelState() const {
             case StartSource::Chart:
                 state.source_line = wxString::Format(_("DR from chart point, %d min ago"), minutes);
                 break;
+            case StartSource::Fix:
+                state.source_line = wxString::Format(_("DR from fix, %d min ago"), minutes);
+                break;
             case StartSource::Typed:
             case StartSource::None:
             default:
@@ -605,6 +943,55 @@ LopPanelState lop_pi::PanelState() const {
     } else {
         state.heading_line = wxString::Format(_("Heading: typed %s"), hdg);
     }
+    // Lines of position.
+    state.lop_serial = m_lop_serial;
+    state.focus_row = m_lop_focus_row;
+    state.focus_serial = m_lop_focus_serial;
+    for (const lop::Lop& line : m_lops) {
+        LopRowState row;
+        row.type = static_cast<int>(line.type);
+        if (line.has_value && line.type != lop::LopType::Transit) {
+            row.value = wxString::FromCDouble(line.value, line.type == lop::LopType::Bearing ? 1 : 2);
+        }
+        row.time = wxDateTime(static_cast<time_t>(line.time_s)).Format("%H:%M");
+        state.lops.push_back(row);
+    }
+    if (m_lop_armed && !m_lops.empty()) {
+        const lop::Lop& last = m_lops.back();
+        if (last.type != lop::LopType::Transit) {
+            state.lop_line = last.has_object ? _("Tap the chart for another object, or type the value")
+                                             : _("Tap the object on the chart");
+        } else if (m_lop_mark == 0) {
+            state.lop_line = _("Tap the first mark on the chart");
+        } else if (last.has_object2) {
+            state.lop_line = _("Both marks on one point: tap the second mark again");
+        } else {
+            state.lop_line = _("Tap the second mark on the chart");
+        }
+    } else if (!m_lops.empty()) {
+        switch (m_fix.status) {
+            case lop::FixStatus::Ok: {
+                const wxString at = wxString::FromUTF8(lop::FormatLatitude(m_fix.at.lat).c_str()) + "  " +
+                                    wxString::FromUTF8(lop::FormatLongitude(m_fix.at.lon).c_str());
+                state.lop_line = wxString::Format(_("Fix %s at %s"), at,
+                                                  wxDateTime(static_cast<time_t>(m_fix.time_s)).Format("%H:%M"));
+                break;
+            }
+            case lop::FixStatus::Parallel:
+                state.lop_line = _("No crossing: lines nearly parallel");
+                break;
+            case lop::FixStatus::NoCrossing:
+                state.lop_line = _("No crossing");
+                break;
+            case lop::FixStatus::TooFewLops:
+            default:
+                state.lop_line = _("One LOP: add another for a fix");
+                break;
+        }
+    }
+    state.fix_allowed = m_fix.status == lop::FixStatus::Ok;
+    state.fix_tip = m_override ? _("Fix: record it as a chart mark; own ship and DR start from it")
+                               : _("Fix: record it as a chart mark; own ship stays on the GPS");
     return state;
 }
 

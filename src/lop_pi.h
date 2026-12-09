@@ -1,6 +1,7 @@
 #pragma once
 
 #include "dr.h"
+#include "lop.h"
 #include "lop_panel.h"
 #include "ocpn_headers.h"
 #include "override_border.h"
@@ -8,6 +9,7 @@
 
 #include <map>
 #include <memory>
+#include <vector>
 
 #include <wx/font.h>
 
@@ -58,12 +60,19 @@ public:
     void OnDrift(double knots) override;
     void OnPanelClosed() override;
     double UiScale() const override;
+    void OnLopAdd(int type) override;
+    void OnLopValue(int index, double value) override;
+    void OnLopTime(int index, double time_s) override;
+    void OnLopRemove(int index) override;
+    void OnFix() override;
+    wxBitmap LopIcon(int which, int px) override;
+    int ToolIconPx() const override;
 
     // Called once a second by the feed timer.
     void OnTick();
 
 protected:
-    enum class StartSource { None, Gps, Chart, Typed };
+    enum class StartSource { None, Gps, Chart, Typed, Fix };
 
     // Override GPS: true when own ship now follows the plugin. Turning it on
     // starts DR from the GPS when no start point was set; it fails (and
@@ -72,6 +81,16 @@ protected:
     bool SetOverride(bool on);
     bool StartFromGps();
     void StartAt(lop::LatLon where, StartSource source);
+    // Own ship to a fix: DR starts at the fix time, so the run since then is
+    // caught up on the next tick (StartAt uses the time now).
+    void StartAtFix(lop::LatLon where, double time_s);
+    // Fix from the LOPs, nearest the DR position, else the GPS, else the
+    // chart centre.
+    void UpdateFix();
+    lop::LatLon FixReference() const;
+    void ClearLops();
+    // A permanent OpenCPN mark at the fix, named by its time (HHMM).
+    void RecordFixMark();
     bool HeadingFromSensor(double now) const;
     lop::Motion CurrentMotion(double now) const;
     static double NowSeconds();
@@ -93,6 +112,19 @@ protected:
     double m_sensor_hdg = 0;
     double m_sensor_time = 0;
     int m_tool_id = -1;
+    // Lines of position, oldest first. While m_lop_armed, the next chart tap
+    // is the object (or the next transit mark, m_lop_mark) of the last one.
+    std::vector<lop::Lop> m_lops;
+    bool m_lop_armed = false;
+    bool m_lop_pressed = false;
+    int m_lop_mark = 0;
+    bool m_lops_used = false;  // sent to own ship; the next LOP starts afresh
+    unsigned m_lop_serial = 0;  // rows added or removed
+    unsigned m_lop_focus_serial = 0;
+    int m_lop_focus_row = -1;
+    lop::Fix m_fix;
+    bool m_fix_recorded = false;  // the last mark, so a double tap adds one
+    lop::Fix m_recorded_fix;
     PI_ColorScheme m_scheme = PI_GLOBAL_COLOR_SCHEME_DAY;
 
 private:
@@ -102,6 +134,8 @@ private:
     void SaveConfig();
     void Feed(double now);
     bool DrawBorder(wxDC* dc, PlugIn_ViewPort* viewport, int canvas_index);
+    bool LopTap(wxMouseEvent& event);
+    bool DrawLops(wxDC* dc, PlugIn_ViewPort* viewport, int canvas_index);
     wxString BorderLabel() const;
     wxFont LabelFont() const;
 
