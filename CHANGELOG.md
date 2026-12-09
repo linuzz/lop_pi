@@ -5,6 +5,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions:
 
 ## [Unreleased]
 
+## [0.2.5] - 2026-12-08
+
+### Fixed
+
+- Android: the scroll bar's width is kept free on the right of the panel.
+  wxQt laid the content out across the bar (1078 px for a 934 px view), so
+  **Set here** and the **Fix** tile still ran under it in 0.2.4.
+- Android: a bearing or range typed in a LOP row reaches the plugin even
+  while the keyboard still holds the digits as uncommitted text (the field
+  showed them, its value stayed empty). Keyboard predictions are off for
+  number fields.
+
 ## [0.2.4] - 2026-12-08
 
 ### Fixed
