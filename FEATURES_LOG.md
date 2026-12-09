@@ -28,6 +28,10 @@ Request (2026-12-08): "It would change the own ship position based on the last p
 
 The estimated position starts from a point: the GPS position, a point tapped on the chart or typed latitude and longitude. Every second the position advances by the ground vector = water vector (heading, speed through water) + current vector (set and drift), Miguens Vol. I pp. 155–159, in rhumb-line sailing (Mercator). Heading from the sensor when checked and received at most 5 s ago; otherwise, the typed one. Each new value starts a new leg from the position at that moment. A typed value applies on Enter (✓ on the Android keyboard), on leaving the field or on closing the keyboard, not on every keystroke: in the 001 test, "270" passed through "2" and the ship jumped. Tapping a field selects the text, so that what is typed replaces the value. An invalid value is flagged and the last valid one applies. The Lat and Lon fields show the starting point of the estimated position at every new start. Set and drift calculated from observed positions is left for cycle 002.
 
+Changes authorized by Linus:
+
+- 2026-12-09, 0.3.0 (issue #5): the panel's **Use** (current from the fix) writes the set and drift into the Set and Drift fields and applies them through the existing `LopPanel::ApplyNumber` -> `lop_pi::OnSet`/`OnDrift`, as if typed and confirmed; those functions are unchanged. His words: "I authorize all of them", answering "Do you authorize all four core changes, or only some of them?" (cycle 003, 03).
+
 <a id="v010-sobrepor"></a>
 ## 0.1.0 — Override GPS (in force)
 
@@ -54,6 +58,7 @@ Changes authorized by Linus:
 - 2026-12-08, 0.2.0 (issue #3): `lop_pi::MouseEventHook` gets one guard line at the top, `if (m_lop_armed) return LopTap(event);`, so chart taps for B, R and T reach the new `LopTap`; the Set here branch is unchanged. His words: "Yes", answering "authorize the two core changes" (cycle 002, gather check).
 - 2026-12-08, 0.2.0 (issue #3): the **Set here** button's armed label "Tap the chart" becomes "Tap chart", so it is not clipped at phone width; button size unchanged. His words: "Yes", as above.
 - 2026-12-08, 0.2.3 (issue #3): the half widths of **Start from GPS** and **Set here** come from the scroll window's real client width when that is less than the estimate (**Set here** ran under the scroll bar on the phone). His words: "1.ok", answering "Authorize the two core changes (LopIconButton hover/press; panel width from real client width)?" (cycle 002, 04).
+- 2026-12-09, 0.3.0 (issue #5): a row under the LOP lines, `Current 123° 1.4 kn · 0 h 42 min` with a **Use** button, hidden until a fix; grey with the reason when not offered. `LopPanel::FitTouchWidths` gives **Use** the height of **Start from GPS**; existing controls unchanged. His words: "I authorize all of them", answering "Do you authorize all four core changes, or only some of them?" (cycle 003, 03).
 - 2026-12-08, 0.2.2 (issue #3): on touch screens (Android), **Start from GPS** and **Set here** each take half the panel width beside the scroll bar, still the same size as each other, same place and labels; desktop unchanged. Before, the row ran under the scroll bar at 360 dp. His words: "all approved including step 5" (step 5 of the 0.2.2 plan: this resize).
 
 <a id="v020-ldp"></a>

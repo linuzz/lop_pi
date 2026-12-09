@@ -838,6 +838,11 @@ wxString LopSummary(const lop::Lop& line) {
 
 }  // namespace
 
+void lop_pi::OnCurrentUsed() {
+    m_current_used = true;
+    OnStateChanged();
+}
+
 bool lop_pi::IsNewFix() const {
     // Same test as RecordFixMark: a second tap on the same fix is not new.
     return !(m_fix_recorded && m_recorded_fix.time_s == m_fix.time_s && m_recorded_fix.at.lat == m_fix.at.lat &&
@@ -1045,6 +1050,41 @@ LopPanelState lop_pi::PanelState() const {
         }
     }
     state.fix_allowed = m_fix.status == lop::FixStatus::Ok;
+    // Current from the last new fix, rounded as the Set and Drift fields
+    // show it (359.6° is 000°, not 360°).
+    if (m_current_why != CurrentWhy::None) {
+        const double set = std::fmod(std::round(m_current.set_deg), 360.0);
+        const double drift = std::round(m_current.drift_kn * 10.0) / 10.0;
+        const int run_min = static_cast<int>(std::lround(m_current.run_s / 60.0));
+        const wxString values =
+            wxString::Format(_("Current %s%s %s kn %s %d h %02d min"), wxString::Format("%03.0f", set),
+                             wxString::FromUTF8("\xC2\xB0"), wxString::FromCDouble(drift, 1),
+                             wxString::FromUTF8("\xC2\xB7"), run_min / 60, run_min % 60);
+        switch (m_current_why) {
+            case CurrentWhy::Ok:
+                state.current_line = m_current_used ? wxString::Format(_("%s, in use"), values) : values;
+                state.current_offered = !m_current_used;
+                state.current_set = set;
+                state.current_drift = drift;
+                break;
+            case CurrentWhy::RunTooShort:
+                state.current_line = wxString::Format(_("%s (run under 10 min, not offered)"), values);
+                break;
+            case CurrentWhy::DriftTooHigh:
+                state.current_line = wxString::Format(_("%s (drift over 10 kn, not offered)"), values);
+                break;
+            case CurrentWhy::NoDr:
+                state.current_line = _("Current: no DR running at the fix");
+                break;
+            case CurrentWhy::FixInFuture:
+                state.current_line = _("Current: fix time is in the future");
+                break;
+            case CurrentWhy::FixBeforeStart:
+            default:
+                state.current_line = _("Current: fix time is before the DR start");
+                break;
+        }
+    }
     state.fix_tip = m_override ? _("Fix: record it as a chart mark; own ship and DR start from it")
                                : _("Fix: record it as a chart mark; own ship stays on the GPS");
     return state;

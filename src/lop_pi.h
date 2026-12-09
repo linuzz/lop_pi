@@ -66,6 +66,7 @@ public:
     void OnLopTime(int index, double time_s) override;
     void OnLopRemove(int index) override;
     void OnFix() override;
+    void OnCurrentUsed() override;
     wxBitmap LopIcon(int which, int px) override;
     int ToolIconPx() const override;
 

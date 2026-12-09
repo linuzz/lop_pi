@@ -992,6 +992,21 @@ void LopPanel::ApplyNumber(NumberField& number) {
     }
 }
 
+void LopPanel::UseCurrent() {
+    if (!m_current_offered) {
+        return;
+    }
+    TouchNote(wxString::Format("use current set %s drift %s", Number(m_current_set, 0), Number(m_current_drift, 1)));
+    m_set.field->ChangeValue(Number(m_current_set, 0));
+    m_drift.field->ChangeValue(Number(m_current_drift, 1));
+    ApplyNumber(m_set);
+    ApplyNumber(m_drift);
+    if (m_host) {
+        m_host->OnCurrentUsed();
+    }
+    RequestTouchRepaint();
+}
+
 void LopPanel::ApplyAllNumbers() {
     for (NumberField* number : {&m_hdg, &m_stw, &m_set, &m_drift}) {
         ApplyNumber(*number);
@@ -1114,6 +1129,20 @@ void LopPanel::AddLopButtons(wxWindow* parent, wxSizer* body, int gap, double ui
     body->Add(m_lop_grid, 0, wxLEFT | wxRIGHT | wxTOP | wxEXPAND, gap);
     m_lop_line = new wxStaticText(parent, wxID_ANY, "");
     body->Add(m_lop_line, 0, wxLEFT | wxRIGHT | wxEXPAND, gap);
+    // Current from the fix, and Use (0.3.0, owner authorized 2026-12-09).
+    auto* current_row = new wxBoxSizer(wxHORIZONTAL);
+    m_current = new wxStaticText(parent, wxID_ANY, "");
+    m_current->SetName("Current");
+    m_use_current = new wxButton(parent, wxID_ANY, _("Use"));
+    m_use_current->SetName("Use current");
+    m_use_current->SetToolTip(_("Use: put this set and drift in Set and Drift; DR uses them from now on"));
+    current_row->Add(m_current, 1, wxALIGN_CENTER_VERTICAL | wxRIGHT, gap);
+    current_row->Add(m_use_current, 0, wxALIGN_CENTER_VERTICAL);
+    m_current->SetForegroundColour(wxSystemSettings::GetColour(wxSYS_COLOUR_GRAYTEXT));  // not offered yet
+    m_current->Hide();
+    m_use_current->Hide();
+    body->Add(current_row, 0, wxLEFT | wxRIGHT | wxTOP | wxEXPAND, gap);
+    m_use_current->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { UseCurrent(); });
     for (int i = 0; i < 3; ++i) {
         m_lop_buttons[i]->Bind(wxEVT_BUTTON, [this, i](wxCommandEvent&) {
             ApplyLopFields();  // the next icon saves the current LOP
@@ -1449,6 +1478,21 @@ void LopPanel::ShowState(const LopPanelState& state) {
         });
     }
     text(m_lop_line, state.lop_line);
+    text(m_current, state.current_line);
+    m_current_set = state.current_set;
+    m_current_drift = state.current_drift;
+    if (m_current_offered != state.current_offered) {
+        m_current_offered = state.current_offered;
+        // Not offered: the values (or the reason) in grey, no Use.
+        m_current->SetForegroundColour(m_current_offered ? wxNullColour
+                                                         : wxSystemSettings::GetColour(wxSYS_COLOUR_GRAYTEXT));
+        m_current->Refresh();
+        changed = true;
+    }
+    if (m_use_current->IsShown() != m_current_offered) {
+        m_use_current->Show(m_current_offered);
+        relayout = true;
+    }
     text(m_hint, state.hint);
     text(m_position, state.position_line);
     text(m_source, state.source_line);
@@ -1545,6 +1589,8 @@ void LopPanel::FitTouchWidths() {
     for (wxButton* button : {m_from_gps, m_set_here}) {
         button->SetMinSize(wxSize(half, button->GetMinSize().GetHeight()));
     }
+    // Use: natural width, the height of Start from GPS (0.3.0).
+    m_use_current->SetMinSize(wxSize(m_use_current->GetMinSize().GetWidth(), m_from_gps->GetMinSize().GetHeight()));
 }
 
 void LopPanel::RestyleIcons() {
