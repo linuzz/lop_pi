@@ -163,6 +163,39 @@ private:
     QLineEdit* m_edit;
     std::function<void(const QString&)> m_report;
 };
+
+// Android: 0.3.1 crashed on a tap on Use, and the wx touch filter logged no
+// press (owner's log, 2026-12-09). This watch logs what Qt itself receives
+// on one widget, before wx sees it (0.3.2, diagnostic).
+class PressWatch : public QObject {
+public:
+    PressWatch(QWidget* widget, std::function<void(const char*)> report)
+        : QObject(widget), m_widget(widget), m_report(std::move(report)) {
+        widget->installEventFilter(this);
+    }
+
+    bool eventFilter(QObject* watched, QEvent* event) override {
+        if (watched != m_widget || !m_report) {
+            return false;
+        }
+        switch (event->type()) {
+            case QEvent::MouseButtonPress: m_report("press"); break;
+            case QEvent::MouseButtonRelease: m_report("release"); break;
+            case QEvent::MouseButtonDblClick: m_report("double"); break;
+            case QEvent::TouchBegin: m_report("touch begin"); break;
+            case QEvent::TouchEnd: m_report("touch end"); break;
+            case QEvent::TouchCancel: m_report("touch cancel"); break;
+            case QEvent::Show: m_report("show"); break;
+            case QEvent::Hide: m_report("hide"); break;
+            default: break;
+        }
+        return false;
+    }
+
+private:
+    QWidget* m_widget;
+    std::function<void(const char*)> m_report;
+};
 #endif
 
 // Android: open or close the soft keyboard for a field (as in NavTools).
@@ -993,18 +1026,32 @@ void LopPanel::ApplyNumber(NumberField& number) {
 }
 
 void LopPanel::UseCurrent() {
-    if (!m_current_offered) {
+    if (!m_current_offered || m_use_pending) {
         return;
     }
-    TouchNote(wxString::Format("use current set %s drift %s", Number(m_current_set, 0), Number(m_current_drift, 1)));
-    m_set.field->ChangeValue(Number(m_current_set, 0));
-    m_drift.field->ChangeValue(Number(m_current_drift, 1));
-    ApplyNumber(m_set);
-    ApplyNumber(m_drift);
-    if (m_host) {
-        m_host->OnCurrentUsed();
-    }
-    RequestTouchRepaint();
+    TouchNote("use tapped");
+    // The work runs after the button's own click event: it relays the panel
+    // out and hides this button (0.3.2; 0.3.1 crashed on Android on Use).
+    m_use_pending = true;
+    const double set = m_current_set;
+    const double drift = m_current_drift;
+    CallAfter([this, set, drift] {
+        m_use_pending = false;
+        if (!m_current_offered || !m_host) {
+            TouchNote("use dropped: no longer offered");
+            return;
+        }
+        TouchNote(wxString::Format("use current set %s drift %s", Number(set, 0), Number(drift, 1)));
+        m_set.field->ChangeValue(Number(set, 0));
+        m_drift.field->ChangeValue(Number(drift, 1));
+        ApplyNumber(m_set);
+        ApplyNumber(m_drift);
+        if (m_host) {
+            m_host->OnCurrentUsed();
+        }
+        TouchNote("use done");
+        RequestTouchRepaint();
+    });
 }
 
 void LopPanel::ApplyAllNumbers() {
@@ -1143,6 +1190,13 @@ void LopPanel::AddLopButtons(wxWindow* parent, wxSizer* body, int gap, double ui
     m_use_current->Hide();
     body->Add(current_row, 0, wxLEFT | wxRIGHT | wxTOP | wxEXPAND, gap);
     m_use_current->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { UseCurrent(); });
+#if defined(__WXQT__)
+    if (TouchLayout()) {
+        if (QWidget* widget = m_use_current->GetHandle()) {
+            new PressWatch(widget, [this](const char* what) { TouchNote(wxString::Format("use qt %s", what)); });
+        }
+    }
+#endif
     m_gps_check = new wxStaticText(parent, wxID_ANY, "");
     m_gps_check->SetName("GPS check");
     m_gps_check->Hide();
@@ -1497,6 +1551,14 @@ void LopPanel::ShowState(const LopPanelState& state) {
     if (m_use_current->IsShown() != m_current_offered) {
         m_use_current->Show(m_current_offered);
         relayout = true;
+        // Where Use ends up after the relayout (0.3.2, diagnostic).
+        CallAfter([this] {
+            const wxRect at = m_use_current->GetRect();
+            const wxRect screen = m_use_current->GetScreenRect();
+            TouchNote(wxString::Format("use row offered %d shown %d at %d,%d %dx%d screen %d,%d line \"%s\"",
+                                       m_current_offered ? 1 : 0, m_use_current->IsShown() ? 1 : 0, at.x, at.y,
+                                       at.width, at.height, screen.x, screen.y, m_raw_text[m_current]));
+        });
     }
     text(m_hint, state.hint);
     text(m_position, state.position_line);

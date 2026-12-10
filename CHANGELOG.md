@@ -5,6 +5,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions:
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-09
+
+### Fixed
+
+- Android: OpenCPN crashed on a tap on **Use**. **Use** now does its work
+  after the tap's own event; the `lop touch` log records the tap as Qt
+  receives it and where **Use** sits (diagnostic).
+
 ## [0.3.1] - 2026-12-09
 
 ### Changed

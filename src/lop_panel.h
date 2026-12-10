@@ -193,6 +193,7 @@ private:
     wxSizerItem* m_bar_pad = nullptr;  // touch: room kept free for the scroll bar
     std::map<wxStaticText*, wxString> m_raw_text;  // labels before Wrap
     bool m_repaint_pending = false;
+    bool m_use_pending = false;  // Use tapped, work waits for CallAfter (0.3.2)
     wxTimer m_repaint_timer;
     std::function<void()> m_disconnect_keyboard;
     std::unique_ptr<wxEventFilter> m_touch_filter;
