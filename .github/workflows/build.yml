@@ -510,3 +510,33 @@ jobs:
               --notes "ocpn-plugins.xml com o build do main e os builds dos PRs abertos. No OpenCPN: Plugins → Atualizar catálogo → Avançado → Personalizado, com https://github.com/${repo}/releases/download/catalog/ocpn-plugins.xml"
           fi
           gh release upload catalog ocpn-plugins.xml --repo "${repo}" --clobber
+
+  # Avisa o catálogo compartilhado (linuzz/opencpn-plugin-catalog), que refaz
+  # o ocpn-plugins.xml com a `latest` e as `pr-<N>` abertas de cada plugin.
+  # Sem o segredo, ou com falha no aviso, o job só avisa: a execução diária do
+  # catálogo pega o build novo.
+  notify-catalog:
+    name: Avisar o catálogo compartilhado
+    needs: [release, pr-release]
+    if: >-
+      !cancelled() && !failure() && github.ref_type != 'tag' &&
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions: {}
+    steps:
+      - name: Avisar o catálogo
+        env:
+          GH_TOKEN: ${{ secrets.CATALOG_DISPATCH_TOKEN }}
+          GH_PROMPT_DISABLED: "1"
+          GH_NO_UPDATE_NOTIFIER: "1"
+        run: |
+          if [ -z "${GH_TOKEN}" ]; then
+            echo "::warning::CATALOG_DISPATCH_TOKEN ausente; o catálogo atualiza na execução diária."
+            exit 0
+          fi
+          gh api repos/linuzz/opencpn-plugin-catalog/dispatches \
+            -f event_type=plugin-released \
+            -f "client_payload[repository]=${GITHUB_REPOSITORY}" \
+            -f "client_payload[run_url]=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" \
+            || echo "::warning::o aviso ao catálogo falhou; o catálogo atualiza na execução diária."
