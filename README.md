@@ -23,15 +23,21 @@ as [NavTools](https://github.com/linuzz/rullercompass_pi).
 - `lop_pi-*_android-arm64-16-arm64.tar.gz` — Android arm64
 
 `latest` carries the build of `main`; `pr-<N>`, the builds of an open pull
-request; `catalog`, the plugin catalog.
+request.
 
 ## Install from the plugin catalog
 
-Fixed catalog URL (`main` and the open PRs, on the four targets):
+LOP is in the shared catalog
+[opencpn-plugin-catalog](https://github.com/linuzz/opencpn-plugin-catalog),
+with NavTools and the other plugins of linuzz. Fixed catalog URL (`main` and
+the open PRs, on the four targets):
 
 ```
-https://github.com/linuzz/lop_pi/releases/download/catalog/ocpn-plugins.xml
+https://github.com/linuzz/opencpn-plugin-catalog/releases/download/catalog/ocpn-plugins.xml
 ```
+
+The old URL (`.../lop_pi/releases/download/catalog/...`) is gone: replace it
+with the new one on each device.
 
 1. **Options → Plugins → Settings...**, **Plugin Catalog** box.
 2. Under **Select plugin catalog**, choose **custom**, paste the URL and
@@ -168,7 +174,7 @@ Python tests, no build needed: `python -I tests/test_<name>.py`.
 src/lop_pi.*         plugin class: toolbar, OpenCPN callbacks
 src/core/            wx-free code, tested by ctest
 tests/               C++ (ctest) and Python tests
-cmake/, ci/          packaging, tarball checks, catalog
+cmake/, ci/          packaging, tarball checks
 libs/opencpn-api/    ocpn_plugin.h and Win32 opencpn.lib of the official API 1.18
 po/pt_BR.po          translation (also installed as pt)
 FEATURES_MAP.md      protected functions (map); detail in FEATURES_LOG.md
