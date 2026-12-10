@@ -163,6 +163,42 @@ private:
     QLineEdit* m_edit;
     std::function<void(const QString&)> m_report;
 };
+
+// Android: 0.3.1 crashed on a tap on Use, and the wx touch filter logged no
+// press (owner's log, 2026-12-09). This watch logs what Qt itself receives
+// on one widget, before wx sees it (0.3.2, diagnostic).
+class PressWatch : public QObject {
+public:
+    PressWatch(QWidget* widget, std::function<void(const char*)> report)
+        : QObject(widget), m_widget(widget), m_report(std::move(report)) {
+        widget->installEventFilter(this);
+    }
+
+    bool eventFilter(QObject* watched, QEvent* event) override {
+        if (watched != m_widget || !m_report) {
+            return false;
+        }
+        switch (event->type()) {
+            case QEvent::MouseButtonPress: m_report("press"); break;
+            case QEvent::MouseButtonRelease: m_report("release"); break;
+            case QEvent::MouseButtonDblClick: m_report("double"); break;
+            case QEvent::TouchBegin: m_report("touch begin"); break;
+            case QEvent::TouchEnd: m_report("touch end"); break;
+            case QEvent::TouchCancel: m_report("touch cancel"); break;
+            case QEvent::Show: m_report("show"); break;
+            case QEvent::Hide: m_report("hide"); break;
+            case QEvent::FocusIn: m_report("focus in"); break;
+            case QEvent::FocusOut: m_report("focus out"); break;
+            case QEvent::ToolTip: m_report("tooltip"); break;
+            default: break;
+        }
+        return false;
+    }
+
+private:
+    QWidget* m_widget;
+    std::function<void(const char*)> m_report;
+};
 #endif
 
 // Android: open or close the soft keyboard for a field (as in NavTools).
@@ -992,6 +1028,35 @@ void LopPanel::ApplyNumber(NumberField& number) {
     }
 }
 
+void LopPanel::UseCurrent() {
+    if (!m_current_offered || m_use_pending) {
+        return;
+    }
+    TouchNote("use tapped");
+    // The work runs after the button's own click event: it relays the panel
+    // out and hides this button (0.3.2; 0.3.1 crashed on Android on Use).
+    m_use_pending = true;
+    const double set = m_current_set;
+    const double drift = m_current_drift;
+    CallAfter([this, set, drift] {
+        m_use_pending = false;
+        if (!m_current_offered || !m_host) {
+            TouchNote("use dropped: no longer offered");
+            return;
+        }
+        TouchNote(wxString::Format("use current set %s drift %s", Number(set, 0), Number(drift, 1)));
+        m_set.field->ChangeValue(Number(set, 0));
+        m_drift.field->ChangeValue(Number(drift, 1));
+        ApplyNumber(m_set);
+        ApplyNumber(m_drift);
+        if (m_host) {
+            m_host->OnCurrentUsed();
+        }
+        TouchNote("use done");
+        RequestTouchRepaint();
+    });
+}
+
 void LopPanel::ApplyAllNumbers() {
     for (NumberField* number : {&m_hdg, &m_stw, &m_set, &m_drift}) {
         ApplyNumber(*number);
@@ -1114,6 +1179,36 @@ void LopPanel::AddLopButtons(wxWindow* parent, wxSizer* body, int gap, double ui
     body->Add(m_lop_grid, 0, wxLEFT | wxRIGHT | wxTOP | wxEXPAND, gap);
     m_lop_line = new wxStaticText(parent, wxID_ANY, "");
     body->Add(m_lop_line, 0, wxLEFT | wxRIGHT | wxEXPAND, gap);
+    // Current from the fix, and Use (0.3.0, owner authorized 2026-12-09).
+    auto* current_row = new wxBoxSizer(wxHORIZONTAL);
+    m_current = new wxStaticText(parent, wxID_ANY, "");
+    m_current->SetName("Current");
+    m_use_current = new wxButton(parent, wxID_ANY, _("Use"));
+    m_use_current->SetName("Use current");
+    m_use_current->SetToolTip(_("Use: put this set and drift in Set and Drift; DR uses them from now on"));
+    current_row->Add(m_current, 1, wxALIGN_CENTER_VERTICAL | wxRIGHT, gap);
+    current_row->Add(m_use_current, 0, wxALIGN_CENTER_VERTICAL);
+    m_current->SetForegroundColour(wxSystemSettings::GetColour(wxSYS_COLOUR_GRAYTEXT));  // not offered yet
+    m_current->Hide();
+    m_use_current->Hide();
+    body->Add(current_row, 0, wxLEFT | wxRIGHT | wxTOP | wxEXPAND, gap);
+    m_use_current->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { UseCurrent(); });
+#if defined(__WXQT__)
+    if (TouchLayout()) {
+        if (QWidget* widget = m_use_current->GetHandle()) {
+            // Qt gives a pressed button focus before any filter sees the
+            // press; wx then scrolls the panel to the focused child. Use may
+            // sit partly below the panel's edge (0.3.2 log), and both crashes
+            // came on a tap on Use. Use needs no keyboard: no focus (0.3.3).
+            widget->setFocusPolicy(Qt::NoFocus);
+            new PressWatch(widget, [this](const char* what) { TouchNote(wxString::Format("use qt %s", what)); });
+        }
+    }
+#endif
+    m_gps_check = new wxStaticText(parent, wxID_ANY, "");
+    m_gps_check->SetName("GPS check");
+    m_gps_check->Hide();
+    body->Add(m_gps_check, 0, wxLEFT | wxRIGHT | wxEXPAND, gap);
     for (int i = 0; i < 3; ++i) {
         m_lop_buttons[i]->Bind(wxEVT_BUTTON, [this, i](wxCommandEvent&) {
             ApplyLopFields();  // the next icon saves the current LOP
@@ -1449,6 +1544,30 @@ void LopPanel::ShowState(const LopPanelState& state) {
         });
     }
     text(m_lop_line, state.lop_line);
+    text(m_current, state.current_line);
+    text(m_gps_check, state.gps_check_line);
+    m_current_set = state.current_set;
+    m_current_drift = state.current_drift;
+    if (m_current_offered != state.current_offered) {
+        m_current_offered = state.current_offered;
+        // Not offered: the values (or the reason) in grey, no Use.
+        m_current->SetForegroundColour(m_current_offered ? wxNullColour
+                                                         : wxSystemSettings::GetColour(wxSYS_COLOUR_GRAYTEXT));
+        m_current->Refresh();
+        changed = true;
+    }
+    if (m_use_current->IsShown() != m_current_offered) {
+        m_use_current->Show(m_current_offered);
+        relayout = true;
+        // Where Use ends up after the relayout (0.3.2, diagnostic).
+        CallAfter([this] {
+            const wxRect at = m_use_current->GetRect();
+            const wxRect screen = m_use_current->GetScreenRect();
+            TouchNote(wxString::Format("use row offered %d shown %d at %d,%d %dx%d screen %d,%d line \"%s\"",
+                                       m_current_offered ? 1 : 0, m_use_current->IsShown() ? 1 : 0, at.x, at.y,
+                                       at.width, at.height, screen.x, screen.y, m_raw_text[m_current]));
+        });
+    }
     text(m_hint, state.hint);
     text(m_position, state.position_line);
     text(m_source, state.source_line);
@@ -1545,6 +1664,8 @@ void LopPanel::FitTouchWidths() {
     for (wxButton* button : {m_from_gps, m_set_here}) {
         button->SetMinSize(wxSize(half, button->GetMinSize().GetHeight()));
     }
+    // Use: natural width, the height of Start from GPS (0.3.0).
+    m_use_current->SetMinSize(wxSize(m_use_current->GetMinSize().GetWidth(), m_from_gps->GetMinSize().GetHeight()));
 }
 
 void LopPanel::RestyleIcons() {

@@ -28,12 +28,20 @@ Request (2026-12-08): "It would change the own ship position based on the last p
 
 The estimated position starts from a point: the GPS position, a point tapped on the chart or typed latitude and longitude. Every second the position advances by the ground vector = water vector (heading, speed through water) + current vector (set and drift), Miguens Vol. I pp. 155–159, in rhumb-line sailing (Mercator). Heading from the sensor when checked and received at most 5 s ago; otherwise, the typed one. Each new value starts a new leg from the position at that moment. A typed value applies on Enter (✓ on the Android keyboard), on leaving the field or on closing the keyboard, not on every keystroke: in the 001 test, "270" passed through "2" and the ship jumped. Tapping a field selects the text, so that what is typed replaces the value. An invalid value is flagged and the last valid one applies. The Lat and Lon fields show the starting point of the estimated position at every new start. Set and drift calculated from observed positions is left for cycle 002.
 
+Changes authorized by Linus:
+
+- 2026-12-09, 0.3.0 (issue #5): the panel's **Use** (current from the fix) writes the set and drift into the Set and Drift fields and applies them through the existing `LopPanel::ApplyNumber` -> `lop_pi::OnSet`/`OnDrift`, as if typed and confirmed; those functions are unchanged. His words: "I authorize all of them", answering "Do you authorize all four core changes, or only some of them?" (cycle 003, 03).
+
 <a id="v010-sobrepor"></a>
 ## 0.1.0 — Override GPS (in force)
 
 Request (2026-12-08): "it will use the real GPS position as a default, but this plugin can override GPS position if this checked this option."
 
 The real GPS is the default; **Override GPS** always starts unchecked. When checked, the plugin sends RMC and GGA at 1 Hz through `PushNMEABuffer` and puts the source `virtual:0;GPRMC` (and `GPGGA`) at the top of OpenCPN's position and speed priority maps (`UpdateAndApplyPriorityMaps`, looked up at run time). The owner's maps are saved beforehand, in the plugin's configuration, and come back on uncheck, on plugin unload and, after a crash, at the next start. Without that function in OpenCPN, or without any position, the box is disabled with a hint. The sent position is marked as estimated (RMC mode `E`, GGA quality 6) or, when it is a hand-placed, stationary point, manual (`M`, 7).
+
+Changes authorized by Linus:
+
+- 2026-12-09, 0.3.0 (issue #5): `lop_pi::SetPositionFixEx` also stores the GPS COG and SOG (when finite) with each accepted GPS fix, for the panel's GPS check (`GPS -> fix` distance and bearing, Override off); what it accepts is unchanged. His words: "I authorize all of them", answering "Do you authorize all four core changes, or only some of them?" (cycle 003, 03).
 
 <a id="v010-borda"></a>
 ## 0.1.0 — yellow border (in force)
@@ -54,6 +62,7 @@ Changes authorized by Linus:
 - 2026-12-08, 0.2.0 (issue #3): `lop_pi::MouseEventHook` gets one guard line at the top, `if (m_lop_armed) return LopTap(event);`, so chart taps for B, R and T reach the new `LopTap`; the Set here branch is unchanged. His words: "Yes", answering "authorize the two core changes" (cycle 002, gather check).
 - 2026-12-08, 0.2.0 (issue #3): the **Set here** button's armed label "Tap the chart" becomes "Tap chart", so it is not clipped at phone width; button size unchanged. His words: "Yes", as above.
 - 2026-12-08, 0.2.3 (issue #3): the half widths of **Start from GPS** and **Set here** come from the scroll window's real client width when that is less than the estimate (**Set here** ran under the scroll bar on the phone). His words: "1.ok", answering "Authorize the two core changes (LopIconButton hover/press; panel width from real client width)?" (cycle 002, 04).
+- 2026-12-09, 0.3.0 (issue #5): a row under the LOP lines, `Current 123° 1.4 kn · 0 h 42 min` with a **Use** button, hidden until a fix; grey with the reason when not offered. `LopPanel::FitTouchWidths` gives **Use** the height of **Start from GPS**; existing controls unchanged. His words: "I authorize all of them", answering "Do you authorize all four core changes, or only some of them?" (cycle 003, 03).
 - 2026-12-08, 0.2.2 (issue #3): on touch screens (Android), **Start from GPS** and **Set here** each take half the panel width beside the scroll bar, still the same size as each other, same place and labels; desktop unchanged. Before, the row ran under the scroll bar at 360 dp. His words: "all approved including step 5" (step 5 of the 0.2.2 plan: this resize).
 
 <a id="v020-ldp"></a>
@@ -85,6 +94,8 @@ Where: `lop_pi::OnFix`, `lop_pi::RecordFixMark`, `lop_pi::StartAtFix` (`src/lop_
 
 Changes:
 - 2026-12-08, 0.2.5 (issue #3): `lop_pi::RecordFixMark` uses OpenCPN's own **circle** mark icon; the plugin no longer registers its own fix symbol (`lop::FixMarkSvg` stays for the **Fix** tile's tests). His words: "also the mark used for the position fix, should be the \"circle\" it is already available in original OpenCPN" (cycle 002, 04).
+- 2026-12-09, 0.3.0 (issue #5): `lop_pi::OnFix` calls the new `lop_pi::CaptureCurrent` for a new fix (same test as `RecordFixMark`), before `RecordFixMark` and `StartAtFix`: DR advances to now, the EP at the fix time is the DR position taken back along the ground vector, and `lop::CurrentFromFix` gives the current for the panel. Mark, `StartAtFix` and Override handling unchanged. His words: "I authorize all of them", answering "Do you authorize all four core changes, or only some of them?" (cycle 003, 03).
+- 2026-12-09, 0.3.0 (issue #5): `lop_pi::OnFix` records the DR start the current belongs to (`m_current_start_serial`) and calls `OnStateChanged` on both paths; the current row hides once DR starts again (GPS, chart, typed). His words: "yes", answering "Do you authorize this `OnFix` change?" (cycle 003, 03).
 
 <a id="v022-blocos"></a>
 ## 0.2.2 — LOP buttons as NavTools tiles (in force)
@@ -98,3 +109,18 @@ Where: `LopIconButton`, `LopPanel::AddLopButtons`, `LopPanel::FitTouchWidths` (`
 Changes:
 - 2026-12-08, 0.2.3 (issue #3): `LopIconButton` shows hover and press. The frame's edge turns the highlight colour at double width, and a pressed icon is drawn 25% darker. Before, only the fill behind the opaque icon changed, so nothing showed. His words: "1.ok", answering "Authorize the two core changes (LopIconButton hover/press; panel width from real client width)?" (cycle 002, 04).
 - 2026-12-08, 0.2.3 (issue #3): on touch, `LopPanel::KeepInsideWorkArea` narrows the width the tiles share to the scroll window's real client width when that is less than the estimate. On the phone the Fix tile and each LOP row's ✕ ran under the scroll bar. 0.2.4: the room is measured through Qt (scroll area width less its bar, at most the viewport) and checked again on each resize (`LopPanel::NarrowToScrollRoom`), because wxQt's client size still counted the bar. 0.2.5: the 0.2.4 log showed wx laying the content out over 1078 px for a 934 px viewport, so the bar's width is kept free by a spacer on the right (`m_bar_pad`). This is the same authorized change, made to work. His words: "1.ok", answering "Authorize the two core changes (LopIconButton hover/press; panel width from real client width)?" (cycle 002, 04).
+
+<a id="v030-corrente"></a>
+## 0.3.0 — current from the fix, GPS check (in force)
+
+Request (2026-12-08): "estimate based on the current speed and drift (calculated by last position records or by manual input [...])"; scope of cycle 003 carried from 002 (issue #5). Total current, not the residual: owner, 2026-12-09, "Total, approve plan".
+
+After a new **Fix**, the panel shows the total current the fix reveals: the EP for the fix time (DR with the set and drift in force, taken back from now along the ground vector) against the fix, over the run since DR started, plus the set and drift in force (Miguens Vol. I pp. 135-136, 159-165). **Use** puts it in Set and Drift; nothing changes without the tap. Not offered (grey, with the reason): run under 2 min (0.3.1; was 10 min), drift over 10 kn, fix time outside the DR run, no DR. With **Override GPS** off and a GPS fix at most 5 s old, the panel also shows the GPS position (taken back to the fix time by its COG/SOG) to the fix, distance and bearing.
+
+Where: `lop::CurrentFromFix` (`src/core/current_fix.cpp`); `lop_pi::CaptureCurrent`, `lop_pi::CaptureGpsCheck`, `lop_pi::OnCurrentUsed` (`src/lop_pi.cpp`); `LopPanel::UseCurrent` (`src/lop_panel.cpp`).
+
+Changes authorized by Linus:
+
+- 2026-12-09, 0.3.1 (issue #5): `lop::kMinCurrentRunS` goes from 600 s to 120 s, so a fix offers the current after a 2 min run. His words: "I can't take 10 minutes to test each fix. let the manual fixes correct set/drift in 2 minutes instead of 10", then "yes I aprove the recomendation", answering "Do you approve the 2 min plan, including the `CurrentFromFix` authorization and the push, with the Kalman filter added to the backlog?" (cycle 003, 04). A Kalman filter over successive fixes is the follow-up for the fix-error risk.
+- 2026-12-09, 0.3.2 (issue #5): `LopPanel::UseCurrent` does its work in a `CallAfter`, after the button's own click event, and the panel logs Qt presses on **Use** and the row's state (Android crash on **Use** in 0.3.1). Same result for the navigator. His words: "yes", answering "Do you approve this plan, including the core change to `UseCurrent` and the push?" (cycle 003, 04).
+- 2026-12-09, 0.3.3 (issue #5): on Android, **Use** takes no keyboard focus (`Qt::NoFocus`); the Qt log on **Use** also records focus and tooltip events (0.3.2 still crashed on a tap on **Use**). His words: "I approve", answering "Do you approve this plan, including the core change and the push?" (cycle 003, 04).

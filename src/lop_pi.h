@@ -1,5 +1,6 @@
 #pragma once
 
+#include "current_fix.h"
 #include "dr.h"
 #include "lop.h"
 #include "lop_panel.h"
@@ -65,6 +66,7 @@ public:
     void OnLopTime(int index, double time_s) override;
     void OnLopRemove(int index) override;
     void OnFix() override;
+    void OnCurrentUsed() override;
     wxBitmap LopIcon(int which, int px) override;
     int ToolIconPx() const override;
 
@@ -107,6 +109,11 @@ protected:
     bool m_gps_valid = false;
     lop::LatLon m_gps;
     double m_gps_time = 0;
+    // GPS course and speed with the last accepted fix (0.3.0), to take the
+    // GPS position back to a fix's time.
+    bool m_gps_motion_valid = false;
+    double m_gps_cog = 0;
+    double m_gps_sog = 0;
     double m_override_off_time = -1e9;
     bool m_sensor_hdg_valid = false;
     double m_sensor_hdg = 0;
@@ -125,6 +132,22 @@ protected:
     lop::Fix m_fix;
     bool m_fix_recorded = false;  // the last mark, so a double tap adds one
     lop::Fix m_recorded_fix;
+    // Set/drift revealed by the last new fix (0.3.0): the EP at the fix time
+    // against the fix, offered to DR by the panel's Use.
+    enum class CurrentWhy { None, Ok, NoDr, FixBeforeStart, FixInFuture, RunTooShort, DriftTooHigh };
+    bool IsNewFix() const;
+    void CaptureCurrent();
+    // Override off: GPS position at the fix time -> fix, as a GPS check.
+    void CaptureGpsCheck();
+    bool GpsFresh(double now) const;
+    bool m_gps_check_known = false;
+    lop::RhumbLeg m_gps_check;
+    CurrentWhy m_current_why = CurrentWhy::None;
+    lop::CurrentFix m_current;
+    bool m_current_used = false;
+    // m_start_serial after the fix: a later DR start (GPS, chart, typed)
+    // makes the current stale, so the row goes.
+    unsigned m_current_start_serial = 0;
     PI_ColorScheme m_scheme = PI_GLOBAL_COLOR_SCHEME_DAY;
 
 private:

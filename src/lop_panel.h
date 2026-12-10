@@ -45,6 +45,8 @@ public:
     virtual void OnLopRemove(int index) = 0;
     // Fix: record the fix as a chart mark; with Override GPS, own ship too.
     virtual void OnFix() = 0;
+    // Use: the panel put the fix's current in Set and Drift.
+    virtual void OnCurrentUsed() = 0;
     // Button icon (a LopButton) at `px` square; may be invalid.
     virtual wxBitmap LopIcon(int which, int px) = 0;
     // Side of OpenCPN's own toolbar icons in pixels (touch tile size).
@@ -87,6 +89,14 @@ struct LopPanelState {
     wxString lop_line;  // what to tap next, or the fix, or why there is none
     bool fix_allowed = false;
     wxString fix_tip;
+    // Current from the last fix: the row shows when current_line is not
+    // empty; Use only when current_offered. Set and drift are already
+    // rounded as the fields show them (0 and 1 decimals).
+    wxString current_line;
+    bool current_offered = false;
+    double current_set = 0;
+    double current_drift = 0;
+    wxString gps_check_line;  // "GPS → fix 0.12 NM 045°", or empty
     // Focus this row's value field when focus_serial changes (after the
     // object was tapped), so the navigator only types the number.
     int focus_row = -1;
@@ -141,6 +151,7 @@ private:
     void ApplyLopTime(size_t index);
     void ApplyLopFields();
     void FitTouchWidths();  // touch: rows sized from the panel width
+    void UseCurrent();
 
     LopHost* m_host = nullptr;
     bool m_allow_destroy = false;
@@ -165,6 +176,12 @@ private:
     LopIconButton* m_lop_buttons[4] = {nullptr, nullptr, nullptr, nullptr};  // B R T Fix
     wxFlexGridSizer* m_lop_grid = nullptr;
     wxStaticText* m_lop_line = nullptr;
+    wxStaticText* m_current = nullptr;  // "Current 123° 1.4 kn · 0 h 42 min"
+    wxButton* m_use_current = nullptr;
+    wxStaticText* m_gps_check = nullptr;
+    bool m_current_offered = false;
+    double m_current_set = 0;
+    double m_current_drift = 0;
     std::vector<LopRow> m_lop_rows;
     LopPanelState m_lop_state;  // last LOP part of the state shown
     unsigned m_lop_serial = 0;
@@ -176,6 +193,7 @@ private:
     wxSizerItem* m_bar_pad = nullptr;  // touch: room kept free for the scroll bar
     std::map<wxStaticText*, wxString> m_raw_text;  // labels before Wrap
     bool m_repaint_pending = false;
+    bool m_use_pending = false;  // Use tapped, work waits for CallAfter (0.3.2)
     wxTimer m_repaint_timer;
     std::function<void()> m_disconnect_keyboard;
     std::unique_ptr<wxEventFilter> m_touch_filter;

@@ -33,13 +33,13 @@ Fixed catalog URL (`main` and the open PRs, on the four targets):
 https://github.com/linuzz/lop_pi/releases/download/catalog/ocpn-plugins.xml
 ```
 
-1. **Options → Plugins → Settings…**, **Plugin Catalog** box.
+1. **Options → Plugins → Settings...**, **Plugin Catalog** box.
 2. Under **Select plugin catalog**, choose **custom**, paste the URL and
    tap **Done**.
-3. Tap **Update plugin catalog: custom**.
-4. Choose **LOP** and **Install** (or **Update**).
+3. Tap **Update Plugin Catalog: custom**.
+4. Choose **LOP** and **Install...** (or **Update** / **Update to <version>**).
 
-On Windows, **Settings…** only opens in expert mode: add
+On Windows, **Settings...** only opens in expert mode: add
 `CatalogExpert=1` under `[PlugIns]` in `C:\ProgramData\opencpn\opencpn.ini`
 (OpenCPN closed, editor as administrator). The custom catalog hides the
 official plugins; switch back to **master** to see them. Details and
@@ -61,8 +61,9 @@ The **LOP** toolbar button opens the panel. The button stays checked while
 - **Heading:** with **Heading from sensor** checked, the heading received by
   OpenCPN applies; without it for more than 5 s, the typed one applies, and
   the panel warns you.
-- **Set and drift:** typed set and drift; they add to the ship's vector
-  (Miguens Vol. I, current triangle).
+- **Set and drift:** typed set and drift, or taken from a fix with **Use**
+  (below); they add to the ship's vector (Miguens Vol. I, current
+  triangle).
 - Each new value starts a new leg. An invalid value turns red and the
   previous one stays in force. `.` and `,` are the same separator.
 
@@ -89,6 +90,24 @@ The **B**, **R**, **T** and **Fix** tiles sit under **Start from GPS** and
   LOPs first (Miguens Vol. I p. 141). With **Override GPS** checked, own ship
   also goes to the fix and DR runs on from it; with it off, own ship stays
   on the GPS. Marks are edited or deleted in the Route & Mark Manager.
+- **Current from the fix:** after **Fix**, a line such as
+  `Current 123° 1.4 kn · 0 h 42 min` gives the current the fix reveals:
+  the EP for the fix time (DR with the set and drift in force) compared with
+  the fix, over the run since DR started (Miguens Vol. I pp. 135-136,
+  159-165). It is the total current, so **Use** puts it in **Set** and
+  **Drift** in place of the typed values, and DR uses it at once. Nothing
+  changes without **Use**. Fix to current in DR: 2 taps (**Fix**, **Use**).
+  In grey, without **Use**: a run under 2 min, a drift over 10 kn, or a
+  fix time outside the DR run (with no DR running, the line says so).
+  A short run makes the current sensitive to the fix's own error: a
+  0.05 NM error over 2 min is 1.5 kn. Miguens advises fixes every 10 to
+  30 min (Vol. I p. 136).
+  If you changed set and drift during the run, the result assumes the value
+  now in force held all along.
+- **GPS check:** with **Override GPS** off and a GPS fix no older than 5 s,
+  a fix also shows `GPS → fix 0.12 NM 045°`: the GPS position, taken back to
+  the fix time by its COG and SOG (not taken back when the GPS sends none),
+  to the fix. Hidden when the GPS is lost or **Override GPS** is on.
 - Actions with **Override GPS** checked (digits not counted): two bearings
   6 (toolbar, **B**, object, **B**, object, **Fix**); bearing and range of
   one object 5 (toolbar, **B**, object, **R**, **Fix**).
@@ -98,16 +117,26 @@ While **Override GPS** is checked, a yellow frame and the label
 **GPS OVERRIDDEN** stay on every chart, and OpenCPN receives the checked
 position as estimated (or manual, for a stationary point). To do this the
 plugin puts its source at the top of OpenCPN's position and speed
-priorities (**Options → Connections → Priorities**) and saves the previous
+priorities (**Options → Connections → Adjust Nav data priorities...**; the tab reads **Connect** on small screens) and saves the previous
 priorities; they come back when you uncheck, when OpenCPN closes and, after
 a crash, at the next start. When the priority changes, OpenCPN shows its
 own warning. **Override GPS** always starts unchecked.
 
-Limitations of this version: set and drift is not calculated from observed
-positions yet (next version); with **Override GPS** active, **Start from GPS** is
+Limitations of this version: the current from a fix assumes the set and
+drift now in force held over the whole run; with **Override GPS** active, **Start from GPS** is
 disabled (OpenCPN only hands the plugin the position it sent itself);
 another plugin that also sends RMC through `PushNMEABuffer` shares the same
 `virtual` source.
+
+### Chart marks
+
+The fix is OpenCPN's **circle** mark named with its time, LOPs are plain
+lines, and the panel shows the current as text, with no arrow on the chart.
+No standard symbol exists to follow: INT 1 (Carta 12.000, 5th ed. 2022)
+has none for a plotted fix, EP, DR or LOP (its nearest, B 7 and B 32-33 on
+PDF pp. 11-12 and the current arrows H 40-43 on p. 30, are chart features),
+and MSC.1/Circ.1609 only names "Line of Position / LOP" (Annex p. 19).
+The fix is labelled with its time, not each LOP (Miguens Vol. I p. 126).
 
 ## Build and test
 

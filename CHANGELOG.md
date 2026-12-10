@@ -5,6 +5,48 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions:
 
 ## [Unreleased]
 
+## [0.3.3] - 2026-12-09
+
+### Fixed
+
+- Android: **Use** takes no keyboard focus, so a tap on it no longer makes
+  the panel scroll in the middle of the tap (0.3.2 still crashed on **Use**).
+  The `lop touch` log also records focus and tooltip events on **Use**.
+
+## [0.3.2] - 2026-12-09
+
+### Fixed
+
+- Android: OpenCPN crashed on a tap on **Use**. **Use** now does its work
+  after the tap's own event; the `lop touch` log records the tap as Qt
+  receives it and where **Use** sits (diagnostic).
+
+## [0.3.1] - 2026-12-09
+
+### Changed
+
+- Current from the fix: offered after a DR run of 2 min, not 10 min, for
+  faster checks. README gives the error a short run brings.
+
+## [0.3.0] - 2026-12-09
+
+### Added
+
+- Current from the fix: after **Fix**, the panel shows the set, drift and
+  run the fix reveals against the EP; **Use** puts them in Set and Drift.
+  Not offered for runs under 10 min, drift over 10 kn or a fix outside the
+  DR run.
+- GPS check: with **Override GPS** off, a fix also shows the distance and
+  bearing from the GPS position to the fix.
+- README: "Chart marks" section (INT 1 and MSC.1/Circ.1609 have no symbol
+  for a plotted fix, EP, DR or LOP).
+
+### Fixed
+
+- README menu names now match OpenCPN 5.12.4: **Settings...**, **Update
+  Plugin Catalog: custom**, **Install...**, **Adjust Nav data
+  priorities...**.
+
 ## [0.2.6] - 2026-12-09
 
 ### Fixed

@@ -184,8 +184,8 @@ bool lop_pi::DeInit() {
 int lop_pi::GetAPIVersionMajor() { return 1; }
 int lop_pi::GetAPIVersionMinor() { return 18; }
 int lop_pi::GetPlugInVersionMajor() { return 0; }
-int lop_pi::GetPlugInVersionMinor() { return 2; }
-int lop_pi::GetPlugInVersionPatch() { return 6; }
+int lop_pi::GetPlugInVersionMinor() { return 3; }
+int lop_pi::GetPlugInVersionPatch() { return 3; }
 int lop_pi::GetPlugInVersionPost() { return 0; }
 const char* lop_pi::GetPlugInVersionPre() { return ""; }
 const char* lop_pi::GetPlugInVersionBuild() { return ""; }
@@ -301,6 +301,13 @@ void lop_pi::SetPositionFixEx(PlugIn_Position_Fix_Ex& pfix) {
         m_gps_valid = true;
         m_gps = {pfix.Lat, pfix.Lon};
         m_gps_time = now;
+        // COG/SOG may be NaN (OpenCPN API 1.18): no back-off then (0.3.0,
+        // owner authorized 2026-12-09).
+        m_gps_motion_valid = std::isfinite(pfix.Cog) && std::isfinite(pfix.Sog) && pfix.Sog >= 0;
+        if (m_gps_motion_valid) {
+            m_gps_cog = pfix.Cog;
+            m_gps_sog = pfix.Sog;
+        }
     }
 }
 
@@ -809,13 +816,17 @@ void lop_pi::OnFix() {
         OnStateChanged();
         return;
     }
+    if (IsNewFix()) {
+        CaptureCurrent();  // before StartAtFix moves DR to the fix
+        CaptureGpsCheck();
+    }
     RecordFixMark();
     m_lops_used = true;
     if (m_override) {
         StartAtFix(m_fix.at, m_fix.time_s);
-    } else {
-        OnStateChanged();
     }
+    m_current_start_serial = m_start_serial;
+    OnStateChanged();
     RefreshCanvases();
 }
 
@@ -834,6 +845,84 @@ wxString LopSummary(const lop::Lop& line) {
 }
 
 }  // namespace
+
+void lop_pi::OnCurrentUsed() {
+    m_current_used = true;
+    OnStateChanged();
+}
+
+bool lop_pi::IsNewFix() const {
+    // Same test as RecordFixMark: a second tap on the same fix is not new.
+    return !(m_fix_recorded && m_recorded_fix.time_s == m_fix.time_s && m_recorded_fix.at.lat == m_fix.at.lat &&
+             m_recorded_fix.at.lon == m_fix.at.lon);
+}
+
+void lop_pi::CaptureCurrent() {
+    m_current = lop::CurrentFix();
+    m_current_used = false;
+    if (!m_dr.started()) {
+        m_current_why = CurrentWhy::NoDr;
+        return;
+    }
+    const double now = NowSeconds();
+    const lop::Motion motion = CurrentMotion(now);
+    m_dr.Advance(now, motion);
+    const double fix_time = m_fix.time_s;
+    if (fix_time <= m_dr.start_time()) {
+        m_current_why = CurrentWhy::FixBeforeStart;
+        return;
+    }
+    // LOP times are whole minutes: up to a minute ahead is still "now".
+    if (fix_time > m_dr.time() + 60.0) {
+        m_current_why = CurrentWhy::FixInFuture;
+        return;
+    }
+    // EP at the fix time: the DR position taken back along the ground vector
+    // by the time since the fix (constant motion assumed since then).
+    const lop::GroundVector ground = lop::GroundTrack(motion);
+    const double back_nm = ground.sog_kn * std::max(0.0, m_dr.time() - fix_time) / 3600.0;
+    const lop::LatLon ep = back_nm > 0
+                               ? lop::RhumbDestination(m_dr.position(), lop::NormalizeBearing(ground.cog_deg + 180.0),
+                                                       back_nm)
+                               : m_dr.position();
+    m_current = lop::CurrentFromFix(ep, m_fix.at, fix_time - m_dr.start_time(), m_typed.set_deg, m_typed.drift_kn);
+    switch (m_current.status) {
+        case lop::CurrentStatus::Ok:
+            m_current_why = CurrentWhy::Ok;
+            break;
+        case lop::CurrentStatus::RunTooShort:
+            m_current_why = CurrentWhy::RunTooShort;
+            break;
+        case lop::CurrentStatus::DriftTooHigh:
+            m_current_why = CurrentWhy::DriftTooHigh;
+            break;
+        case lop::CurrentStatus::NoRun:
+        default:
+            m_current_why = CurrentWhy::FixBeforeStart;
+            break;
+    }
+}
+
+bool lop_pi::GpsFresh(double now) const {
+    // OpenCPN keeps calling with FixTime 0 when the GPS is lost, which is
+    // not accepted, so the last accepted fix's age tells (m_gps_valid stays).
+    return m_gps_valid && now - m_gps_time <= kSensorStaleSeconds;
+}
+
+void lop_pi::CaptureGpsCheck() {
+    m_gps_check_known = false;
+    if (m_override || !GpsFresh(NowSeconds())) {
+        return;
+    }
+    // GPS position taken back to the fix time by its COG/SOG.
+    lop::LatLon gps = m_gps;
+    const double back_s = m_gps_time - m_fix.time_s;
+    if (m_gps_motion_valid && m_gps_sog > 0 && back_s > 0) {
+        gps = lop::RhumbDestination(m_gps, lop::NormalizeBearing(m_gps_cog + 180.0), m_gps_sog * back_s / 3600.0);
+    }
+    m_gps_check = lop::RhumbInverse(gps, m_fix.at);
+    m_gps_check_known = true;
+}
 
 void lop_pi::RecordFixMark() {
     if (m_fix_recorded && m_recorded_fix.time_s == m_fix.time_s && m_recorded_fix.at.lat == m_fix.at.lat &&
@@ -990,6 +1079,48 @@ LopPanelState lop_pi::PanelState() const {
         }
     }
     state.fix_allowed = m_fix.status == lop::FixStatus::Ok;
+    // GPS check: hidden when the GPS is lost or Override is on.
+    if (m_gps_check_known && !m_override && GpsFresh(now)) {
+        const double course = std::fmod(std::round(m_gps_check.course_deg), 360.0);
+        state.gps_check_line = wxString::Format(_("GPS %s fix %s NM %s%s"), wxString::FromUTF8("\xE2\x86\x92"),
+                                                wxString::FromCDouble(m_gps_check.distance_nm, 2),
+                                                wxString::Format("%03.0f", course), wxString::FromUTF8("\xC2\xB0"));
+    }
+    // Current from the last new fix, rounded as the Set and Drift fields
+    // show it (359.6° is 000°, not 360°).
+    if (m_current_why != CurrentWhy::None && m_current_start_serial == m_start_serial) {
+        const double set = std::fmod(std::round(m_current.set_deg), 360.0);
+        const double drift = std::round(m_current.drift_kn * 10.0) / 10.0;
+        const int run_min = static_cast<int>(std::lround(m_current.run_s / 60.0));
+        const wxString values =
+            wxString::Format(_("Current %s%s %s kn %s %d h %02d min"), wxString::Format("%03.0f", set),
+                             wxString::FromUTF8("\xC2\xB0"), wxString::FromCDouble(drift, 1),
+                             wxString::FromUTF8("\xC2\xB7"), run_min / 60, run_min % 60);
+        switch (m_current_why) {
+            case CurrentWhy::Ok:
+                state.current_line = m_current_used ? wxString::Format(_("%s, in use"), values) : values;
+                state.current_offered = !m_current_used;
+                state.current_set = set;
+                state.current_drift = drift;
+                break;
+            case CurrentWhy::RunTooShort:
+                state.current_line = wxString::Format(_("%s (run under 2 min, not offered)"), values);
+                break;
+            case CurrentWhy::DriftTooHigh:
+                state.current_line = wxString::Format(_("%s (drift over 10 kn, not offered)"), values);
+                break;
+            case CurrentWhy::NoDr:
+                state.current_line = _("Current: no DR running at the fix");
+                break;
+            case CurrentWhy::FixInFuture:
+                state.current_line = _("Current: fix time is in the future");
+                break;
+            case CurrentWhy::FixBeforeStart:
+            default:
+                state.current_line = _("Current: fix time is before the DR start");
+                break;
+        }
+    }
     state.fix_tip = m_override ? _("Fix: record it as a chart mark; own ship and DR start from it")
                                : _("Fix: record it as a chart mark; own ship stays on the GPS");
     return state;

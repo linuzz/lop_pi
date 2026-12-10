@@ -35,3 +35,4 @@ void RunDrTests();
 void RunNmeaTests();
 void RunOverrideTests();
 void RunLopTests();
+void RunCurrentFixTests();
