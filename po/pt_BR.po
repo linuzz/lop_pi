@@ -176,3 +176,33 @@ msgstr "M %s"
 
 msgid "R %s NM"
 msgstr "D %s M"
+
+msgid "%s (drift over 10 kn, not offered)"
+msgstr "%s (corrente acima de 10 nós, não oferecida)"
+
+msgid "%s (run under 2 min, not offered)"
+msgstr "%s (intervalo abaixo de 2 min, não oferecida)"
+
+msgid "%s, in use"
+msgstr "%s, em uso"
+
+msgid "Current %s%s %s kn %s %d h %02d min"
+msgstr "Corrente %s%s %s nós %s %d h %02d min"
+
+msgid "Current: fix time is before the DR start"
+msgstr "Corrente: hora da posição antes do início da estimada"
+
+msgid "Current: fix time is in the future"
+msgstr "Corrente: hora da posição no futuro"
+
+msgid "Current: no DR running at the fix"
+msgstr "Corrente: sem estimada em curso na hora da posição"
+
+msgid "GPS %s fix %s NM %s%s"
+msgstr "GPS %s posição %s M %s%s"
+
+msgid "Use"
+msgstr "Usar"
+
+msgid "Use: put this set and drift in Set and Drift; DR uses them from now on"
+msgstr "Usar: põe esta corrente em Rumo e Vel. da corrente; a estimada a usa a partir de agora"
