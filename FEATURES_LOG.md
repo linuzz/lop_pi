@@ -115,6 +115,10 @@ Changes:
 
 Request (2026-12-08): "estimate based on the current speed and drift (calculated by last position records or by manual input [...])"; scope of cycle 003 carried from 002 (issue #5). Total current, not the residual: owner, 2026-12-09, "Total, approve plan".
 
-After a new **Fix**, the panel shows the total current the fix reveals: the EP for the fix time (DR with the set and drift in force, taken back from now along the ground vector) against the fix, over the run since DR started, plus the set and drift in force (Miguens Vol. I pp. 135-136, 159-165). **Use** puts it in Set and Drift; nothing changes without the tap. Not offered (grey, with the reason): run under 10 min, drift over 10 kn, fix time outside the DR run, no DR. With **Override GPS** off and a GPS fix at most 5 s old, the panel also shows the GPS position (taken back to the fix time by its COG/SOG) to the fix, distance and bearing.
+After a new **Fix**, the panel shows the total current the fix reveals: the EP for the fix time (DR with the set and drift in force, taken back from now along the ground vector) against the fix, over the run since DR started, plus the set and drift in force (Miguens Vol. I pp. 135-136, 159-165). **Use** puts it in Set and Drift; nothing changes without the tap. Not offered (grey, with the reason): run under 2 min (0.3.1; was 10 min), drift over 10 kn, fix time outside the DR run, no DR. With **Override GPS** off and a GPS fix at most 5 s old, the panel also shows the GPS position (taken back to the fix time by its COG/SOG) to the fix, distance and bearing.
 
 Where: `lop::CurrentFromFix` (`src/core/current_fix.cpp`); `lop_pi::CaptureCurrent`, `lop_pi::CaptureGpsCheck`, `lop_pi::OnCurrentUsed` (`src/lop_pi.cpp`); `LopPanel::UseCurrent` (`src/lop_panel.cpp`).
+
+Changes authorized by Linus:
+
+- 2026-12-09, 0.3.1 (issue #5): `lop::kMinCurrentRunS` goes from 600 s to 120 s, so a fix offers the current after a 2 min run. His words: "I can't take 10 minutes to test each fix. let the manual fixes correct set/drift in 2 minutes instead of 10", then "yes I aprove the recomendation", answering "Do you approve the 2 min plan, including the `CurrentFromFix` authorization and the push, with the Kalman filter added to the backlog?" (cycle 003, 04). A Kalman filter over successive fixes is the follow-up for the fix-error risk.

@@ -97,8 +97,11 @@ The **B**, **R**, **T** and **Fix** tiles sit under **Start from GPS** and
   159-165). It is the total current, so **Use** puts it in **Set** and
   **Drift** in place of the typed values, and DR uses it at once. Nothing
   changes without **Use**. Fix to current in DR: 2 taps (**Fix**, **Use**).
-  In grey, without **Use**: a run under 10 min, a drift over 10 kn, or a
+  In grey, without **Use**: a run under 2 min, a drift over 10 kn, or a
   fix time outside the DR run (with no DR running, the line says so).
+  A short run makes the current sensitive to the fix's own error: a
+  0.05 NM error over 2 min is 1.5 kn. Miguens advises fixes every 10 to
+  30 min (Vol. I p. 136).
   If you changed set and drift during the run, the result assumes the value
   now in force held all along.
 - **GPS check:** with **Override GPS** off and a GPS fix no older than 5 s,

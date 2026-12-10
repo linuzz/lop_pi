@@ -4,9 +4,10 @@
 
 namespace lop {
 
-// Fixes are taken every 10 to 30 minutes (Miguens Vol. I p. 136): a shorter
-// run gives a current too sensitive to the fix's own error to offer to DR.
-constexpr double kMinCurrentRunS = 600.0;
+// Miguens Vol. I p. 136 advises fixes every 10 to 30 minutes. The owner
+// chose 2 min (0.3.1) for faster checks: a short run makes the current
+// sensitive to the fix's own error (0.05 NM in 2 min = 1.5 kn).
+constexpr double kMinCurrentRunS = 120.0;
 
 enum class CurrentStatus {
     Ok,            // offered to DR

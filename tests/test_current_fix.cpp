@@ -62,11 +62,15 @@ void HighLatitude() {
 
 void NotOffered() {
     const lop::LatLon ep{-23.0, -43.0};
-    // Run under 10 min: values shown, not offered.
-    const lop::CurrentFix short_run = lop::CurrentFromFix(ep, Away(ep, 0, 0.1), 599.0, 0, 0);
+    // Run under 2 min: values shown, not offered.
+    const lop::CurrentFix short_run = lop::CurrentFromFix(ep, Away(ep, 0, 0.01), 119.0, 0, 0);
     CHECK(short_run.status == lop::CurrentStatus::RunTooShort);
-    CHECK_NEAR(short_run.drift_kn, 0.1 * 3600.0 / 599.0, 0.001);
-    CHECK(lop::CurrentFromFix(ep, ep, lop::kMinCurrentRunS, 0, 0).status == lop::CurrentStatus::Ok);
+    CHECK_NEAR(short_run.drift_kn, 0.01 * 3600.0 / 119.0, 0.001);
+    // 2 min exactly: offered (0.01 NM in 120 s is 0.3 kn).
+    CHECK_NEAR(lop::kMinCurrentRunS, 120.0, 1e-9);
+    const lop::CurrentFix two_min = lop::CurrentFromFix(ep, Away(ep, 0, 0.01), 120.0, 0, 0);
+    CHECK(two_min.status == lop::CurrentStatus::Ok);
+    CHECK_NEAR(two_min.drift_kn, 0.3, 0.001);
     // Drift above 10 kn: 6 NM in 30 min is 12 kn.
     const lop::CurrentFix fast = lop::CurrentFromFix(ep, Away(ep, 0, 6.0), kHalfHour, 0, 0);
     CHECK(fast.status == lop::CurrentStatus::DriftTooHigh);

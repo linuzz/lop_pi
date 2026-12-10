@@ -5,6 +5,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions:
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-09
+
+### Changed
+
+- Current from the fix: offered after a DR run of 2 min, not 10 min, for
+  faster checks. README gives the error a short run brings.
+
 ## [0.3.0] - 2026-12-09
 
 ### Added

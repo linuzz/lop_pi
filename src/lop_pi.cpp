@@ -185,7 +185,7 @@ int lop_pi::GetAPIVersionMajor() { return 1; }
 int lop_pi::GetAPIVersionMinor() { return 18; }
 int lop_pi::GetPlugInVersionMajor() { return 0; }
 int lop_pi::GetPlugInVersionMinor() { return 3; }
-int lop_pi::GetPlugInVersionPatch() { return 0; }
+int lop_pi::GetPlugInVersionPatch() { return 1; }
 int lop_pi::GetPlugInVersionPost() { return 0; }
 const char* lop_pi::GetPlugInVersionPre() { return ""; }
 const char* lop_pi::GetPlugInVersionBuild() { return ""; }
@@ -1104,7 +1104,7 @@ LopPanelState lop_pi::PanelState() const {
                 state.current_drift = drift;
                 break;
             case CurrentWhy::RunTooShort:
-                state.current_line = wxString::Format(_("%s (run under 10 min, not offered)"), values);
+                state.current_line = wxString::Format(_("%s (run under 2 min, not offered)"), values);
                 break;
             case CurrentWhy::DriftTooHigh:
                 state.current_line = wxString::Format(_("%s (drift over 10 kn, not offered)"), values);
