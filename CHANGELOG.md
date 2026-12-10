@@ -5,6 +5,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions:
 
 ## [Unreleased]
 
+## [0.3.3] - 2026-12-09
+
+### Fixed
+
+- Android: **Use** takes no keyboard focus, so a tap on it no longer makes
+  the panel scroll in the middle of the tap (0.3.2 still crashed on **Use**).
+  The `lop touch` log also records focus and tooltip events on **Use**.
+
 ## [0.3.2] - 2026-12-09
 
 ### Fixed

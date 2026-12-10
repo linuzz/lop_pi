@@ -187,6 +187,9 @@ public:
             case QEvent::TouchCancel: m_report("touch cancel"); break;
             case QEvent::Show: m_report("show"); break;
             case QEvent::Hide: m_report("hide"); break;
+            case QEvent::FocusIn: m_report("focus in"); break;
+            case QEvent::FocusOut: m_report("focus out"); break;
+            case QEvent::ToolTip: m_report("tooltip"); break;
             default: break;
         }
         return false;
@@ -1193,6 +1196,11 @@ void LopPanel::AddLopButtons(wxWindow* parent, wxSizer* body, int gap, double ui
 #if defined(__WXQT__)
     if (TouchLayout()) {
         if (QWidget* widget = m_use_current->GetHandle()) {
+            // Qt gives a pressed button focus before any filter sees the
+            // press; wx then scrolls the panel to the focused child. Use may
+            // sit partly below the panel's edge (0.3.2 log), and both crashes
+            // came on a tap on Use. Use needs no keyboard: no focus (0.3.3).
+            widget->setFocusPolicy(Qt::NoFocus);
             new PressWatch(widget, [this](const char* what) { TouchNote(wxString::Format("use qt %s", what)); });
         }
     }
