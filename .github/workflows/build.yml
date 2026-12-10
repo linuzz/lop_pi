@@ -10,7 +10,7 @@ on:
     types: [opened, synchronize, reopened, closed]
   workflow_dispatch:
 
-# Catálogo de plugins próprio (ocpn-plugins.xml na release `catalog`).
+# Os builds entram no catálogo compartilhado (linuzz/opencpn-plugin-catalog).
 # Cada build ganha um nome de tarball único (o OpenCPN guarda tarballs em
 # cache pelo nome): `.b<run>` no main, `.pr<N>.<run>` num PR, nenhum em tag
 # v*. Um build de PR leva a versão `<X.Y.Z>+pr<N>.<run>` e aponta o
@@ -95,7 +95,6 @@ jobs:
           .\build\Release\lop_tests.exe || exit /b 1
           python tests\test_metadata_encoding.py || exit /b 1
           python tests\test_menu_parent.py || exit /b 1
-          python tests\test_make_catalog.py || exit /b 1
 
       # pt_BR comes last in each cycle (after the device tests): in a PR a
       # missing translation does not stop the tarball or the catalog.
@@ -155,7 +154,6 @@ jobs:
           ctest --test-dir build --output-on-failure -E "^i18n$"
           python3 tests/test_metadata_encoding.py
           python3 tests/test_menu_parent.py
-          python3 tests/test_make_catalog.py
           python3 cmake/check_linux_tarball.py --base-url "${LOP_TARBALL_BASE_URL}" build/lop_pi-*_ubuntu-x86_64-24.04-x86_64.tar.gz
 
       # pt_BR comes last in each cycle: in a PR it does not stop the tarball.
@@ -415,53 +413,25 @@ jobs:
             fi
           done
 
-  # O catálogo é refeito do zero a cada execução, com os tarballs da `latest`
-  # e das pré-releases `pr-<N>` de PRs abertos. O grupo de concorrência deixa
-  # um escritor por vez; se o GitHub cancelar uma execução pendente, a
-  # seguinte inclui tudo. Pré-releases de PRs fechados são apagadas aqui.
-  # Se um build falhar, o catálogo anterior fica.
-  catalog:
-    name: Catálogo de plugins
-    needs: [release, pr-release]
+  # Apaga as pré-releases `pr-<N>` de PRs que não estão mais abertos (o PR
+  # que acabou de fechar inclusive). O catálogo compartilhado já ignora esses
+  # builds; aqui só se limpa a aba Releases. Falha da API derruba o job: uma
+  # lista vazia por engano apagaria todas as pré-releases.
+  pr-cleanup:
+    name: Apagar pré-releases de PRs fechados
     if: >-
-      !cancelled() && !failure() &&
       github.ref_type != 'tag' &&
       (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 10
     concurrency:
-      group: catalog
+      group: pr-cleanup
       cancel-in-progress: false
     permissions:
       contents: write
       pull-requests: read
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-        with:
-          # Um PR fechado sem merge não tem mais refs/pull/<N>/merge.
-          ref: ${{ github.event.action == 'closed' && github.event.repository.default_branch || '' }}
-
-      - name: Apagar a pré-release do PR fechado
-        if: github.event.action == 'closed'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_PROMPT_DISABLED: "1"
-          GH_NO_UPDATE_NOTIFIER: "1"
-          PR: ${{ github.event.number }}
-        run: |
-          set -euo pipefail
-          err="$(mktemp)"
-          if ! gh release delete "pr-${PR}" --repo "${GITHUB_REPOSITORY}" --cleanup-tag -y 2>"${err}"; then
-            if grep -q "release not found" "${err}"; then
-              echo "pr-${PR} já não existe."
-            else
-              cat "${err}" >&2
-              exit 1
-            fi
-          fi
-
-      - name: Montar o catálogo
+      - name: Apagar pré-releases de PRs fechados
         env:
           GH_TOKEN: ${{ github.token }}
           GH_PROMPT_DISABLED: "1"
@@ -470,43 +440,43 @@ jobs:
         run: |
           set -euo pipefail
           repo="${GITHUB_REPOSITORY}"
-          # Falha da API derruba o job: uma lista vazia por engano apagaria
-          # todas as pré-releases.
           numbers="$(gh pr list --repo "${repo}" --state open --limit 500 --json number --jq '.[].number')"
-          open_prs="$(grep -vxF "${CLOSED_PR:-none}" <<<"${numbers}" | paste -sd, - || true)"
-          echo "PRs abertos: ${open_prs:-nenhum}"
-          mkdir -p tarballs/latest
-          # Repositório novo: a `latest` só nasce no primeiro build do main.
-          if gh release view latest --repo "${repo}" >/dev/null 2>&1; then
-            gh release download latest --repo "${repo}" --pattern 'lop_pi-*.tar.gz' --dir tarballs/latest
-          else
-            echo "Release latest ainda não existe; o catálogo leva só os PRs."
-          fi
-          for tag in $(gh release list --repo "${repo}" --limit 500 --json tagName --jq '.[].tagName | select(test("^pr-[0-9]+$"))'); do
-            if grep -qxF "${tag#pr-}" <<<"${open_prs//,/$'\n'}"; then
-              mkdir -p "tarballs/${tag}"
-              gh release download "${tag}" --repo "${repo}" --pattern 'lop_pi-*.tar.gz' --dir "tarballs/${tag}"
-            else
+          open_prs="$(grep -vxF "${CLOSED_PR:-none}" <<<"${numbers}" || true)"
+          echo "PRs abertos: $(paste -sd, - <<<"${open_prs}")"
+          tags="$(gh release list --repo "${repo}" --limit 500 --json tagName --jq '.[].tagName | select(test("^pr-[0-9]+$"))')"
+          for tag in ${tags}; do
+            if ! grep -qxF "${tag#pr-}" <<<"${open_prs}"; then
               echo "Apagando ${tag}: o PR não está aberto."
               gh release delete "${tag}" --repo "${repo}" --cleanup-tag -y
             fi
           done
-          mapfile -t files < <(find tarballs -type f -name 'lop_pi-*.tar.gz' | sort)
-          python3 ci/make_catalog.py --output ocpn-plugins.xml --open-prs "${open_prs}" "${files[@]}"
-          python3 -c "import xml.etree.ElementTree as ET; ET.parse('ocpn-plugins.xml')"
 
-      - name: Publicar o catálogo
+  # Avisa o catálogo compartilhado (linuzz/opencpn-plugin-catalog), que refaz
+  # o ocpn-plugins.xml com a `latest` e as `pr-<N>` abertas de cada plugin.
+  # Sem o segredo, ou com falha no aviso, o job só avisa: a execução diária do
+  # catálogo pega o build novo.
+  notify-catalog:
+    name: Avisar o catálogo compartilhado
+    needs: [release, pr-release, pr-cleanup]
+    if: >-
+      !cancelled() && !failure() && github.ref_type != 'tag' &&
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions: {}
+    steps:
+      - name: Avisar o catálogo
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.CATALOG_DISPATCH_TOKEN }}
           GH_PROMPT_DISABLED: "1"
           GH_NO_UPDATE_NOTIFIER: "1"
         run: |
-          set -euo pipefail
-          repo="${GITHUB_REPOSITORY}"
-          if ! gh release view catalog --repo "${repo}" >/dev/null 2>&1; then
-            gh release create catalog --repo "${repo}" --latest=false \
-              --target "${{ github.event.repository.default_branch }}" \
-              --title "Catálogo de plugins do OpenCPN" \
-              --notes "ocpn-plugins.xml com o build do main e os builds dos PRs abertos. No OpenCPN: Plugins → Atualizar catálogo → Avançado → Personalizado, com https://github.com/${repo}/releases/download/catalog/ocpn-plugins.xml"
+          if [ -z "${GH_TOKEN}" ]; then
+            echo "::warning::CATALOG_DISPATCH_TOKEN ausente; o catálogo atualiza na execução diária."
+            exit 0
           fi
-          gh release upload catalog ocpn-plugins.xml --repo "${repo}" --clobber
+          gh api repos/linuzz/opencpn-plugin-catalog/dispatches \
+            -f event_type=plugin-released \
+            -f "client_payload[repository]=${GITHUB_REPOSITORY}" \
+            -f "client_payload[run_url]=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" \
+            || echo "::warning::o aviso ao catálogo falhou; o catálogo atualiza na execução diária."

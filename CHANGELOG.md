@@ -5,6 +5,19 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions:
 
 ## [Unreleased]
 
+### Changed
+
+- The plugin catalog moved to the shared repo
+  [opencpn-plugin-catalog](https://github.com/linuzz/opencpn-plugin-catalog).
+  New URL:
+  `https://github.com/linuzz/opencpn-plugin-catalog/releases/download/catalog/ocpn-plugins.xml`.
+  CI sends a `repository_dispatch` to it after each release.
+
+### Removed
+
+- The own catalog: the `catalog` job and release, `ci/make_catalog.py` and its
+  test. A `pr-cleanup` job still deletes `pr-<N>` pre-releases of closed PRs.
+
 ## [0.3.3] - 2026-12-09
 
 ### Fixed
