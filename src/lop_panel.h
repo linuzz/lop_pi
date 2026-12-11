@@ -10,6 +10,7 @@
 #include <wx/frame.h>
 #include <wx/string.h>
 #include <wx/timer.h>
+#include <wx/weakref.h>
 
 class wxButton;
 class wxCheckBox;
@@ -127,11 +128,18 @@ private:
     void ApplyAllNumbers();
     void OnTypedPosition();
     void PrepareField(wxTextCtrl* field);
-    void RequestTouchRepaint(int delay_ms = 0);
+    void RequestTouchRepaint(int delay_ms = 0, bool log = true);
+    bool IsVisibleInScroll(wxWindow* child) const;
     void ScrollPage(int direction);
     void WrapStatus();
     int ScrollRoom() const;     // width beside the scroll bar, from Qt where it can tell
-    void NarrowToScrollRoom();  // touch: m_wrap down to ScrollRoom(), if less
+    void NarrowToScrollRoom();  // touch: adjust m_wrap and bar pad to ScrollRoom()
+    void OnParentSize(wxSizeEvent& event);
+    int ScrollViewportHeight() const;
+    int ScrollMaxY() const;
+    void SyncTouchScrollBar();
+    void LayoutScrollPreservingOffset();
+    wxString TouchScrollStateText() const;
     static void Flag(wxTextCtrl* field, bool bad);
     struct LopRow {
         int type = 0;
@@ -191,10 +199,16 @@ private:
     wxTextCtrl* m_select_on_up = nullptr;
     int m_wrap = 0;
     wxSizerItem* m_bar_pad = nullptr;  // touch: room kept free for the scroll bar
-    std::map<wxStaticText*, wxString> m_raw_text;  // labels before Wrap
+    std::map<wxStaticText*, wxString> m_raw_text;    // labels before Wrap
+    std::map<wxStaticText*, wxSize> m_wrapped_size;  // last laid-out label best size
     bool m_repaint_pending = false;
+    bool m_repaint_log = false;
+    bool m_suppress_scroll_log = false;
     bool m_use_pending = false;  // Use tapped, work waits for CallAfter (0.3.2)
     wxTimer m_repaint_timer;
     std::function<void()> m_disconnect_keyboard;
+    wxWeakRef<wxWindow> m_parent_observed;
+    wxSize m_last_parent_size;
+    bool m_resize_pending = false;
     std::unique_ptr<wxEventFilter> m_touch_filter;
 };

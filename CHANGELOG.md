@@ -5,6 +5,22 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions:
 
 ## [Unreleased]
 
+## [0.3.5] - 2026-12-11
+
+### Added
+
+- Android: smooth 1:1 finger-swipe scrolling inside the panel with finer
+  vertical scroll units, blocking accidental taps, toggles, and keyboard open
+  on drag release.
+
+### Fixed
+
+- Android: recompose visible status labels (such as `DR position:`) silently
+  after unchanged-height text updates without per-second relayouts or
+  `opencpn.log` spam.
+
+## [0.3.4] - 2026-12-11
+
 ### Changed
 
 - The plugin catalog moved to the shared repo
@@ -13,10 +29,30 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions:
   `https://github.com/linuzz/opencpn-plugin-catalog/releases/download/catalog/ocpn-plugins.xml`.
   CI sends a `repository_dispatch` to it after each release.
 
+### Fixed
+
+- Android: apply `Qt::NoFocus` to all non-text controls inside the scroll panel
+  (buttons, checkboxes, **B**/**R**/**T**/**Fix** tiles, and dynamic LOP `×`
+  buttons) and block `wxEVT_CHILD_FOCUS` auto-scroll for non-text children,
+  preventing focus-scroll jumps and crashes on bottom-edge taps.
+- Android: stop per-second DR relayouts when status label wrapped height does
+  not change (`m_position`, `m_source`, and `m_heading` expand horizontally and
+  refresh directly).
+- Android: step scroll-bar line arrows (~1/4 viewport, at least 2 units) and
+  clamp page and ▲/▼ button scroll steps (~4/5 viewport) to `[0, max_y]`,
+  preserve scroll offset across relayouts, reserve scroll-bar width after
+  rebuilding LOP rows, and widen wrap width with hysteresis on landscape
+  rotation.
+- Guard `PrepareField()` deferred text selection with `wxWeakRef<wxTextCtrl>`
+  so removing a LOP row right after tapping its field cannot crash.
+
 ### Removed
 
 - The own catalog: the `catalog` job and release, `ci/make_catalog.py` and its
   test. A `pr-cleanup` job still deletes `pr-<N>` pre-releases of closed PRs.
+- Temporary 0.3.2–0.3.3 **Use** diagnostics (`PressWatch` and
+  `use row offered` log); `lop touch` tap, value, scroll, and repaint logs stay
+  active in 0.3.4.
 
 ## [0.3.3] - 2026-12-09
 
