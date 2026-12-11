@@ -119,4 +119,62 @@ inline int ScrollPageTarget(int current_y, int direction, int virtual_px, int vi
     return StepScrollTarget(current_y, direction, step, max_y);
 }
 
+// Tracks vertical finger-swipe scrolling inside a scrollable panel.
+struct TouchSwipeState {
+    bool active = false;
+    bool dragging = false;
+    int start_y = 0;
+    int anchor_y = 0;
+    int start_scroll_y = 0;
+    int last_scroll_y = 0;
+};
+
+inline void BeginTouchSwipe(TouchSwipeState& state, int pointer_y, int scroll_y) {
+    state.active = true;
+    state.dragging = false;
+    state.start_y = pointer_y;
+    state.anchor_y = pointer_y;
+    state.start_scroll_y = scroll_y;
+    state.last_scroll_y = scroll_y;
+}
+
+// Advances a finger-swipe gesture and writes the clamped scroll target (in
+// scroll units) when past slop_px. Returns true once dragging starts.
+inline bool UpdateTouchSwipe(TouchSwipeState& state, int pointer_y, int slop_px, int unit_px, int max_y,
+                             int& out_target_y) {
+    if (!state.active || unit_px <= 0 || max_y <= 0) {
+        return false;
+    }
+    if (!state.dragging) {
+        const long long slop = slop_px > 0 ? static_cast<long long>(slop_px) : 1LL;
+        const long long moved = static_cast<long long>(state.start_y) - pointer_y;
+        const long long abs_moved = moved < 0 ? -moved : moved;
+        if (abs_moved < slop) {
+            return false;
+        }
+        state.dragging = true;
+        state.anchor_y = pointer_y;
+        state.start_scroll_y = ClampScrollUnit(state.start_scroll_y, max_y);
+    }
+    const long long delta_px = static_cast<long long>(state.anchor_y) - pointer_y;
+    const long long half = static_cast<long long>(unit_px) / 2LL;
+    const long long delta_units =
+        delta_px >= 0 ? (delta_px + half) / unit_px : -((-delta_px + half) / unit_px);
+    const long long raw_target = static_cast<long long>(state.start_scroll_y) + delta_units;
+    int clamped = 0;
+    if (raw_target > 0) {
+        clamped = raw_target > max_y ? max_y : static_cast<int>(raw_target);
+    }
+    state.last_scroll_y = clamped;
+    out_target_y = clamped;
+    return true;
+}
+
+// Finishes a swipe gesture and returns true if it scrolled (crossed slop).
+inline bool EndTouchSwipe(TouchSwipeState& state) {
+    const bool was_dragging = state.active && state.dragging;
+    state = TouchSwipeState{};
+    return was_dragging;
+}
+
 }  // namespace lop

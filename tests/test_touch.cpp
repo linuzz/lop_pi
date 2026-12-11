@@ -170,6 +170,53 @@ void WrapWidthHysteresis() {
     CHECK(lop::NextWrapWidth(840, 1900, kMinValid, kMinWrap, kHyst) == 1900);
 }
 
+void SwipeScrollTracking() {
+    lop::TouchSwipeState swipe;
+    int target = -1;
+
+    // Inactive swipe returns false.
+    CHECK(!lop::UpdateTouchSwipe(swipe, 450, 40, 10, 100, target));
+    CHECK(!lop::EndTouchSwipe(swipe));
+
+    // Tap (motion below slop) does not enter drag and EndTouchSwipe returns false.
+    lop::BeginTouchSwipe(swipe, 500, 20);
+    CHECK(!lop::UpdateTouchSwipe(swipe, 461, 40, 10, 100, target));
+    CHECK(!lop::UpdateTouchSwipe(swipe, 539, 40, 10, 100, target));
+    CHECK(!lop::EndTouchSwipe(swipe));
+    CHECK(!swipe.active);
+
+    // Crossing slop starts drag at current scroll_y without jumping.
+    lop::BeginTouchSwipe(swipe, 500, 20);
+    CHECK(lop::UpdateTouchSwipe(swipe, 460, 40, 10, 100, target));
+    CHECK(target == 20);
+    CHECK(swipe.dragging);
+
+    // Dragging finger upward scrolls down; reversing downward scrolls up.
+    CHECK(lop::UpdateTouchSwipe(swipe, 410, 40, 10, 100, target));
+    CHECK(target == 25);
+    CHECK(lop::UpdateTouchSwipe(swipe, 510, 40, 10, 100, target));
+    CHECK(target == 15);
+
+    // Clamps to [0, max_y].
+    CHECK(lop::UpdateTouchSwipe(swipe, 900, 40, 10, 100, target));
+    CHECK(target == 0);
+    CHECK(lop::UpdateTouchSwipe(swipe, -2000, 40, 10, 100, target));
+    CHECK(target == 100);
+
+    // EndTouchSwipe returns true after drag and resets state cleanly.
+    CHECK(lop::EndTouchSwipe(swipe));
+    CHECK(!lop::EndTouchSwipe(swipe));
+    CHECK(!lop::UpdateTouchSwipe(swipe, 400, 40, 10, 100, target));
+
+    // Zero or negative unit_px / max_y returns false without divide-by-zero.
+    lop::BeginTouchSwipe(swipe, 500, 20);
+    CHECK(!lop::UpdateTouchSwipe(swipe, 400, 40, 0, 100, target));
+    CHECK(!lop::UpdateTouchSwipe(swipe, 400, 40, -5, 100, target));
+    CHECK(!lop::UpdateTouchSwipe(swipe, 400, 40, 10, 0, target));
+    CHECK(!lop::UpdateTouchSwipe(swipe, 400, 40, 10, -2, target));
+    CHECK(!lop::EndTouchSwipe(swipe));
+}
+
 }  // namespace
 
 void RunTouchTests() {
@@ -178,4 +225,5 @@ void RunTouchTests() {
     ScrollSteps();
     ScrollTargets();
     WrapWidthHysteresis();
+    SwipeScrollTracking();
 }
