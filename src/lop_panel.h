@@ -128,7 +128,8 @@ private:
     void ApplyAllNumbers();
     void OnTypedPosition();
     void PrepareField(wxTextCtrl* field);
-    void RequestTouchRepaint(int delay_ms = 0);
+    void RequestTouchRepaint(int delay_ms = 0, bool log = true);
+    bool IsVisibleInScroll(wxWindow* child) const;
     void ScrollPage(int direction);
     void WrapStatus();
     int ScrollRoom() const;     // width beside the scroll bar, from Qt where it can tell
@@ -201,6 +202,8 @@ private:
     std::map<wxStaticText*, wxString> m_raw_text;    // labels before Wrap
     std::map<wxStaticText*, wxSize> m_wrapped_size;  // last laid-out label best size
     bool m_repaint_pending = false;
+    bool m_repaint_log = false;
+    bool m_suppress_scroll_log = false;
     bool m_use_pending = false;  // Use tapped, work waits for CallAfter (0.3.2)
     wxTimer m_repaint_timer;
     std::function<void()> m_disconnect_keyboard;

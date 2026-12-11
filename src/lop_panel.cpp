@@ -290,14 +290,48 @@ std::string Utf8Of(const wxString& text) {
     return buffer.data() ? std::string(buffer.data()) : std::string();
 }
 
+bool IsScrollBarWindow(wxWindow* window) {
+    if (!window) {
+        return false;
+    }
+#if defined(__WXQT__)
+    if (qobject_cast<QScrollBar*>(window->GetHandle())) {
+        return true;
+    }
+#endif
+    return wxString::FromAscii(window->GetClassInfo()->GetClassName()) == "wxScrollBar";
+}
+
+bool PointerInScroll(wxWindow* scroll, wxWindow* target, const wxMouseEvent& mouse, int& out_y) {
+    if (!scroll || !target) {
+        return false;
+    }
+    const int mx = mouse.GetX();
+    const int my = mouse.GetY();
+    if (mx < -100000 || mx > 100000 || my < -100000 || my > 100000) {
+        return false;
+    }
+#if defined(__WXQT__)
+    QWidget* scroll_widget = scroll->GetHandle();
+    QWidget* target_widget = target->GetHandle();
+    if (scroll_widget && target_widget) {
+        out_y = target_widget->mapTo(scroll_widget, QPoint(mx, my)).y();
+        return true;
+    }
+#endif
+    const wxPoint screen_pt = target->ClientToScreen(wxPoint(mx, my));
+    out_y = scroll->ScreenToClient(screen_pt).y;
+    return true;
+}
+
 // Android (OpenCPN 5.14, wxQt 3.1.0), from the SM-S938B opencpn.log:
 // - one tap on the panel arrives as two or more clicks in under half a
 //   second; a checkbox toggled on and back off. Only the first click per
 //   control in a burst counts (RepeatGuard); a repeated checkbox is reverted;
 // - a checkbox's label receives the tap without toggling the box: tapping
 //   the label toggles the checkbox on that row;
-// - the panel receives no finger motion (press and release arrive together),
-//   so scrolling uses the ▲ ▼ buttons and the scroll bar;
+// - vertical finger drags inside the scroll area scroll 1:1 once past
+//   swipe_slop_px and suppress tap clicks/toggles/keyboard on release;
 // - a tap beside the checkbox square (or one that slips before release)
 //   reaches the checkbox without toggling it: if press and release land on
 //   the same checkbox and no click follows, the filter toggles it (on_box_tap);
@@ -316,6 +350,17 @@ public:
           m_on_box_tap(std::move(on_box_tap)),
           m_on_changed(std::move(on_changed)) {}
 
+    void SetSwipeScroll(wxScrolledWindow* scroll, int swipe_slop_px, std::function<int()> scroll_max_y,
+                        std::function<void(wxWindow*)> on_drag_start, std::function<void(int)> on_swipe_scroll,
+                        std::function<void(int, int)> on_swipe_end) {
+        m_scroll = scroll;
+        m_swipe_slop_px = swipe_slop_px;
+        m_scroll_max_y = std::move(scroll_max_y);
+        m_on_drag_start = std::move(on_drag_start);
+        m_on_swipe_scroll = std::move(on_swipe_scroll);
+        m_on_swipe_end = std::move(on_swipe_end);
+    }
+
     int FilterEvent(wxEvent& event) override {
         const wxEventType type = event.GetEventType();
         if (type != wxEVT_LEFT_DOWN && type != wxEVT_LEFT_DCLICK && type != wxEVT_LEFT_UP && type != wxEVT_MOTION &&
@@ -326,10 +371,35 @@ public:
         wxWindow* target = wxDynamicCast(event.GetEventObject(), wxWindow);
         const bool inside = IsInside(target, m_panel);
         if (type == wxEVT_MOTION) {
-            // Diagnostic: check whether finger drag motion reaches the panel.
-            if (inside && static_cast<wxMouseEvent&>(event).LeftIsDown() && m_motions_logged < 10) {
-                ++m_motions_logged;
-                Log(type, target, inside, event, "");
+            const wxMouseEvent& mouse = static_cast<const wxMouseEvent&>(event);
+            if (m_swipe.active && m_scroll && mouse.LeftIsDown()) {
+                int pointer_y = 0;
+                if (PointerInScroll(m_scroll, target, mouse, pointer_y)) {
+                    int ux = 0;
+                    int uy = 0;
+                    m_scroll->GetScrollPixelsPerUnit(&ux, &uy);
+                    (void)ux;
+                    const int max_y = m_scroll_max_y ? m_scroll_max_y() : 0;
+                    const bool was_dragging = m_swipe.dragging;
+                    int target_y = 0;
+                    if (lop::UpdateTouchSwipe(m_swipe, pointer_y, m_swipe_slop_px, uy, max_y, target_y)) {
+                        if (!was_dragging) {
+                            m_pressed_box = nullptr;
+                            m_down_fresh = false;
+                            if (m_on_drag_start) {
+                                m_on_drag_start(target);
+                            }
+                        }
+                        int vx = 0;
+                        int vy = 0;
+                        m_scroll->GetViewStart(&vx, &vy);
+                        (void)vx;
+                        if (target_y != vy && m_on_swipe_scroll) {
+                            m_on_swipe_scroll(target_y);
+                        }
+                        return Event_Processed;
+                    }
+                }
             }
             return Event_Skip;
         }
@@ -350,8 +420,31 @@ public:
                     // A press bubbling from the box to ancestors does not clear it; a press elsewhere does.
                     m_pressed_box = nullptr;
                 }
+                int pointer_y = 0;
+                if (m_scroll && IsInside(target, m_scroll) && !IsScrollBarWindow(target) &&
+                    PointerInScroll(m_scroll, target, static_cast<const wxMouseEvent&>(event), pointer_y)) {
+                    int vx = 0;
+                    int vy = 0;
+                    m_scroll->GetViewStart(&vx, &vy);
+                    (void)vx;
+                    lop::BeginTouchSwipe(m_swipe, pointer_y, vy);
+                } else {
+                    lop::EndTouchSwipe(m_swipe);
+                }
+            } else {
+                lop::EndTouchSwipe(m_swipe);
             }
         } else if (type == wxEVT_LEFT_UP) {
+            const int from_y = m_swipe.start_scroll_y;
+            const int to_y = m_swipe.last_scroll_y;
+            if (lop::EndTouchSwipe(m_swipe)) {
+                m_pressed_box = nullptr;
+                m_down_fresh = false;
+                if (m_on_swipe_end) {
+                    m_on_swipe_end(from_y, to_y);
+                }
+                return wxDynamicCast(target, wxTextCtrl) ? Event_Processed : Event_Skip;
+            }
             if (inside && wxDynamicCast(target, wxStaticText) && m_on_label_tap && m_on_label_tap(target)) {
                 note = " tap-label";
             }
@@ -459,7 +552,13 @@ private:
     bool m_down_fresh = false;
     bool m_allow_next = false;
     lop::RepeatGuard m_guard;
-    int m_motions_logged = 0;
+    wxScrolledWindow* m_scroll = nullptr;
+    int m_swipe_slop_px = 12;
+    std::function<int()> m_scroll_max_y;
+    std::function<void(wxWindow*)> m_on_drag_start;
+    std::function<void(int)> m_on_swipe_scroll;
+    std::function<void(int, int)> m_on_swipe_end;
+    lop::TouchSwipeState m_swipe;
     int m_left = 2000;
 };
 }  // namespace
@@ -738,12 +837,34 @@ LopPanel::LopPanel(wxWindow* parent, LopHost* host, const LopPanelValues& values
     }
 
     m_scroll = new wxScrolledWindow(this, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxVSCROLL | wxBORDER_NONE);
-    m_scroll->SetScrollRate(0, lop::ScalePx(16, ui));
+    const int scroll_unit = TouchLayout() ? std::max(1, lop::ScalePx(2, ui)) : lop::ScalePx(16, ui);
+    m_scroll->SetScrollRate(0, scroll_unit);
     auto* root = new wxBoxSizer(wxVERTICAL);
     if (TouchLayout()) {
-        // As in NavTools: the panel gets no finger drag on Android, so it
-        // scrolls by the bar and by these page buttons, and redraws after
-        // each scroll (the device left traces of the old position).
+        if (auto* filter = static_cast<TouchPanelFilter*>(m_touch_filter.get())) {
+            const int swipe_slop = std::max(lop::ScalePx(12, ui), lop::TouchPxInt(2.5, ui));
+            filter->SetSwipeScroll(
+                m_scroll, swipe_slop, [this] { return ScrollMaxY(); },
+                [this](wxWindow* target) {
+                    m_select_on_up = nullptr;
+                    if (wxDynamicCast(target, wxTextCtrl)) {
+                        HideSoftKeyboard(target);
+                    }
+                },
+                [this](int target_y) {
+                    m_suppress_scroll_log = true;
+                    m_scroll->Scroll(-1, target_y);
+                    m_suppress_scroll_log = false;
+                    RequestTouchRepaint(0, false);
+                },
+                [this](int from_y, int to_y) {
+                    TouchNote(wxString::Format("swipe scroll from=%d to=%d %s", from_y, to_y,
+                                               TouchScrollStateText()));
+                    RequestTouchRepaint(0, false);
+                });
+        }
+        // Android scrolls by finger swipe inside m_scroll, by the scroll bar,
+        // and by the ▲ ▼ page buttons, and recomposes after each scroll.
         auto step_scroll = [this](const char* kind, int direction, bool page, wxScrollWinEvent& event) {
             if (event.GetOrientation() != wxVERTICAL) {
                 event.Skip();
@@ -769,6 +890,10 @@ LopPanel::LopPanel(wxWindow* parent, LopHost* host, const LopPanelValues& values
         };
         auto pass_scroll = [this](const char* kind, wxScrollWinEvent& event) {
             event.Skip();
+            if (m_suppress_scroll_log) {
+                RequestTouchRepaint(0, false);
+                return;
+            }
             if (event.GetOrientation() == wxVERTICAL) {
                 TouchNote(wxString::Format("scroll %s pos=%d %s", kind, event.GetPosition(),
                                            TouchScrollStateText()));
@@ -946,7 +1071,7 @@ LopPanel::LopPanel(wxWindow* parent, LopHost* host, const LopPanelValues& values
         m_repaint_timer.SetOwner(this);
         Bind(wxEVT_TIMER, [this](wxTimerEvent& event) {
             if (&event.GetTimer() == &m_repaint_timer) {
-                RequestTouchRepaint();
+                RequestTouchRepaint(0, false);
             } else {
                 event.Skip();
             }
@@ -1493,6 +1618,7 @@ void LopPanel::ApplyLopFields() {
 void LopPanel::ShowState(const LopPanelState& state) {
     bool relayout = false;
     bool changed = false;
+    bool text_repaint = false;
     auto refresh_label = [](wxStaticText* label) {
         label->Refresh();
         label->Update();
@@ -1503,7 +1629,7 @@ void LopPanel::ShowState(const LopPanelState& state) {
         }
 #endif
     };
-    auto text = [this, &relayout, &refresh_label](wxStaticText* label, const wxString& value) {
+    auto text = [this, &relayout, &text_repaint, &refresh_label](wxStaticText* label, const wxString& value) {
         const bool want_shown = !value.empty();
         const bool shown_changed = label->IsShown() != want_shown;
         const bool text_changed = m_raw_text[label] != value;
@@ -1535,6 +1661,9 @@ void LopPanel::ShowState(const LopPanelState& state) {
             relayout = true;
         } else if (want_shown) {
             refresh_label(label);
+            if (TouchLayout() && IsVisibleInScroll(label)) {
+                text_repaint = true;
+            }
         }
     };
     if (m_override->GetValue() != state.override_on) {
@@ -1639,6 +1768,10 @@ void LopPanel::ShowState(const LopPanelState& state) {
         // Android does not redraw the panel after a change until it is
         // hidden and shown again (NavTools cycle 002).
         RequestTouchRepaint(150);
+    } else if (text_repaint) {
+        // Unchanged-height DR status updates still need window recomposition on
+        // wxQt when visible, without relayouting or spamming opencpn.log.
+        RequestTouchRepaint(150, false);
     }
 }
 
@@ -1654,13 +1787,36 @@ void LopPanel::WrapStatus() {
     }
 }
 
+bool LopPanel::IsVisibleInScroll(wxWindow* child) const {
+    if (!m_scroll || !child || !IsShown() || !child->IsShown()) {
+        return false;
+    }
+#if defined(__WXQT__)
+    if (auto* area = qobject_cast<QAbstractScrollArea*>(m_scroll->GetHandle())) {
+        if (QWidget* viewport = area->viewport()) {
+            if (QWidget* widget = child->GetHandle()) {
+                const QPoint top_left = widget->mapTo(viewport, QPoint(0, 0));
+                const int bottom = top_left.y() + widget->height();
+                return bottom > 0 && top_left.y() < viewport->height();
+            }
+        }
+    }
+#endif
+    const wxRect rect = child->GetRect();
+    const int client_h = m_scroll->GetClientSize().GetHeight();
+    return rect.GetBottom() > 0 && rect.GetTop() < client_h;
+}
+
 // Android: a forced redraw, as in NavTools. wx Refresh/Update and Qt
 // update/repaint, then a 1 px move up and back so Android recomposes the
 // window, like hiding and showing it but without a flash. One per event
 // loop pass; with a delay, one per interval.
-void LopPanel::RequestTouchRepaint(int delay_ms) {
+void LopPanel::RequestTouchRepaint(int delay_ms, bool log) {
     if (!TouchLayout()) {
         return;
+    }
+    if (log) {
+        m_repaint_log = true;
     }
     if (delay_ms > 0) {
         if (!m_repaint_timer.IsRunning()) {
@@ -1674,6 +1830,8 @@ void LopPanel::RequestTouchRepaint(int delay_ms) {
     m_repaint_pending = true;
     CallAfter([this] {
         m_repaint_pending = false;
+        const bool do_log = m_repaint_log;
+        m_repaint_log = false;
         if (!IsShown()) {
             return;
         }
@@ -1693,12 +1851,14 @@ void LopPanel::RequestTouchRepaint(int delay_ms) {
                 Move(at);
             }
         });
-        int view_x = 0;
-        int view_y = 0;
-        m_scroll->GetViewStart(&view_x, &view_y);
-        if (auto* filter = static_cast<TouchPanelFilter*>(m_touch_filter.get())) {
-            filter->Note(wxString::Format("repaint at %d,%d scroll %d override %d", at.x, at.y, view_y,
-                                          m_override->GetValue() ? 1 : 0));
+        if (do_log) {
+            int view_x = 0;
+            int view_y = 0;
+            m_scroll->GetViewStart(&view_x, &view_y);
+            if (auto* filter = static_cast<TouchPanelFilter*>(m_touch_filter.get())) {
+                filter->Note(wxString::Format("repaint at %d,%d scroll %d override %d", at.x, at.y, view_y,
+                                              m_override->GetValue() ? 1 : 0));
+            }
         }
     });
 }
