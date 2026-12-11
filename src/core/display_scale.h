@@ -6,10 +6,10 @@
 
 namespace lop {
 
-// Tamanhos em pixel do plugin foram pensados para o desktop a 96 dpi.
-// No Android o OpenCPN desenha em pixels físicos (o SM-S938B tem ~17,7 px/mm)
-// e o FromDIP do wxQt 3.1.0 não escala nada. A escala leva um tamanho do
-// desktop ao mesmo tamanho físico na tela do aparelho. No desktop vale 1.
+// Plugin pixel sizes are authored for desktop at 96 dpi. On Android, OpenCPN
+// draws in physical pixels (SM-S938B is ~17.7 px/mm) and wxQt 3.1.0 FromDIP
+// does not scale. This factor maps a desktop size to the same physical size
+// on the device screen (1.0 on desktop).
 constexpr double kDesktopPxPerMm = 96.0 / 25.4;
 constexpr double kMinTouchScale = 1.0;
 constexpr double kMaxTouchScale = 6.0;
@@ -25,10 +25,10 @@ inline double TouchScaleFromDisplay(int width_px, double width_mm) {
     return std::clamp(scale, kMinTouchScale, kMaxTouchScale);
 }
 
-// O OpenCPN Android informa a largura física (PlugInGetDisplaySizeMM) da
-// orientação em que mediu; não está confirmado se ela acompanha a rotação.
-// Usa a largura atual; se a densidade sair do que telas reais têm
-// (3 a 30 px/mm), tenta o lado menor, que é a largura em retrato.
+// OpenCPN Android reports the physical width (PlugInGetDisplaySizeMM) from
+// the orientation it measured; it may not follow rotation. Use the current
+// width; if the density falls outside real screen bounds (3 to 30 px/mm),
+// fall back to the shorter side (portrait width).
 constexpr double kMinPlausiblePxPerMm = 3.0;
 constexpr double kMaxPlausiblePxPerMm = 30.0;
 
@@ -48,7 +48,7 @@ inline double TouchScaleFromDisplayDims(int width_px, int height_px, double widt
     return TouchScaleFromDisplay(width_px, width_mm);
 }
 
-// Arredonda e nunca zera um tamanho que não era zero.
+// Round to pixels without collapsing a non-zero size to zero.
 inline int ScalePx(int px, double scale) {
     if (px == 0) {
         return 0;
@@ -66,8 +66,8 @@ inline float ScalePxF(float px, double scale) {
     return static_cast<float>(static_cast<double>(px) * s);
 }
 
-// Milímetros na tela em pixels: o dedo precisa de alvos de alguns milímetros,
-// não de pixels do desktop. A escala é a de TouchScaleFromDisplay.
+// Convert physical millimeters on screen to pixels: touch targets need
+// physical millimeters, not desktop pixels. Scale comes from TouchScaleFromDisplay.
 inline double TouchPx(double mm, double scale) {
     const double s = std::isfinite(scale) && scale > 0.0 ? scale : 1.0;
     const double m = std::isfinite(mm) && mm > 0.0 ? mm : 0.0;
@@ -79,17 +79,17 @@ inline int TouchPxInt(double mm, double scale) {
     return px <= 0.0 ? 0 : std::max(1, static_cast<int>(std::lround(px)));
 }
 
-// Tamanhos dos controles do painel no toque (Android e tablet).
+// Panel control sizes on touch screens (Android and tablet).
 constexpr double kTouchCheckMm = 7.0;  // LOP: every control at least 7 mm (cycle 001 AC8)
 constexpr double kTouchButtonMm = 9.0;
 constexpr double kTouchScrollBarMm = 8.0;
 constexpr double kTouchFieldMm = 18.0;
 
 struct TouchSizes {
-    int check = 0;       // lado da caixa de marcar
-    int button = 0;      // altura mínima e lado dos botões − e +
-    int scroll_bar = 0;  // largura da barra de rolagem
-    int field = 0;       // largura mínima do campo numérico
+    int check = 0;       // checkbox indicator side
+    int button = 0;      // minimum button height and square button side
+    int scroll_bar = 0;  // vertical scroll bar width
+    int field = 0;       // minimum numeric field width
 };
 
 inline TouchSizes TouchSizesFor(double scale) {
@@ -101,8 +101,8 @@ inline TouchSizes TouchSizesFor(double scale) {
     return out;
 }
 
-// Folha de estilo do Qt para o painel no toque. O wxQt 3.1.0 desenha caixa,
-// setas e barra no tamanho do desktop (menos de 1 mm no aparelho).
+// Qt stylesheet for the touch panel. wxQt 3.1.0 otherwise draws checkboxes,
+// arrows, and scroll bars at desktop pixel sizes (under 1 mm on a phone).
 inline std::string TouchStyleSheet(const TouchSizes& sizes) {
     const std::string check = std::to_string(sizes.check);
     const std::string button = std::to_string(sizes.button);
@@ -113,7 +113,7 @@ inline std::string TouchStyleSheet(const TouchSizes& sizes) {
            "QScrollBar::handle:vertical { min-height: " + button + "px; }\n";
 }
 
-// Retângulo simples em pixels de tela, Y para baixo.
+// Simple rectangle in screen pixels, Y increasing downward.
 struct PxRect {
     int x = 0;
     int y = 0;
@@ -123,10 +123,10 @@ struct PxRect {
     int Bottom() const { return y + height; }
 };
 
-// Painel do Android: largura toda da área útil, preso embaixo, com no
-// máximo a fração pedida da altura (o resto da carta continua visível) e
-// pelo menos a altura mínima, se couber. Em paisagem e no tablet vale a
-// mesma regra; o conteúdo rola dentro do painel.
+// Android panel: full work-area width, anchored to the bottom, capped at the
+// requested height fraction (so the chart remains visible) and at least
+// min_height when it fits. Landscape and tablets follow the same rule; content
+// scrolls inside the panel.
 inline PxRect BottomSheetRect(const PxRect& work_area, int content_height, double max_fraction, int min_height) {
     PxRect out;
     if (work_area.width <= 0 || work_area.height <= 0) {

@@ -5,22 +5,22 @@
 
 namespace lop {
 
-// Android (OpenCPN 5.14, wxQt 3.1.0): um toque no painel chega como dois ou
-// mais cliques em menos de meio segundo (log do SM-S938B: a mesma caixa de
-// marcar mudou quatro vezes em 0,54 s). Uma caixa marcava e desmarcava, e
-// um botão de liga/desliga voltava ao estado anterior. Este guarda deixa
-// passar só o primeiro clique de cada controle numa sequência rápida.
+// Android (OpenCPN 5.14, wxQt 3.1.0): a single tap on the panel arrives as
+// two or more clicks in under half a second (SM-S938B log: the same checkbox
+// toggled four times in 0.54 s). A checkbox checked and unchecked itself, and
+// a toggle button reverted to its previous state. This guard passes only the
+// first click for each control in a rapid burst.
 struct RepeatGuard {
     std::uintptr_t last_control = 0;
     long long last_ms = -1;
 };
 
-// 350 ms: as repetições de uma rajada vêm a 140-340 ms uma da outra; dois
-// toques de propósito no mesmo botão vieram a 420 ms (log da 1.0.16).
+// 350 ms: repeats in one burst arrive 140-340 ms apart; two intentional
+// taps on the same button arrived 420 ms apart (1.0.16 log).
 constexpr long long kTouchRepeatWindowMs = 350;
 
-// true: é repetição do mesmo controle e deve ser descartada. A janela anda
-// com cada repetição, para uma rajada inteira contar como um toque.
+// Returns true when the tap repeats the same control and must be discarded.
+// The window slides with each repeat so an entire burst counts as one tap.
 inline bool IsRepeatedTap(RepeatGuard& guard, std::uintptr_t control, long long now_ms,
                           long long window_ms = kTouchRepeatWindowMs) {
     const long long elapsed = now_ms - guard.last_ms;

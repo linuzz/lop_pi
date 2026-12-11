@@ -163,42 +163,6 @@ private:
     QLineEdit* m_edit;
     std::function<void(const QString&)> m_report;
 };
-
-// Android: 0.3.1 crashed on a tap on Use, and the wx touch filter logged no
-// press (owner's log, 2026-12-09). This watch logs what Qt itself receives
-// on one widget, before wx sees it (0.3.2, diagnostic).
-class PressWatch : public QObject {
-public:
-    PressWatch(QWidget* widget, std::function<void(const char*)> report)
-        : QObject(widget), m_widget(widget), m_report(std::move(report)) {
-        widget->installEventFilter(this);
-    }
-
-    bool eventFilter(QObject* watched, QEvent* event) override {
-        if (watched != m_widget || !m_report) {
-            return false;
-        }
-        switch (event->type()) {
-            case QEvent::MouseButtonPress: m_report("press"); break;
-            case QEvent::MouseButtonRelease: m_report("release"); break;
-            case QEvent::MouseButtonDblClick: m_report("double"); break;
-            case QEvent::TouchBegin: m_report("touch begin"); break;
-            case QEvent::TouchEnd: m_report("touch end"); break;
-            case QEvent::TouchCancel: m_report("touch cancel"); break;
-            case QEvent::Show: m_report("show"); break;
-            case QEvent::Hide: m_report("hide"); break;
-            case QEvent::FocusIn: m_report("focus in"); break;
-            case QEvent::FocusOut: m_report("focus out"); break;
-            case QEvent::ToolTip: m_report("tooltip"); break;
-            default: break;
-        }
-        return false;
-    }
-
-private:
-    QWidget* m_widget;
-    std::function<void(const char*)> m_report;
-};
 #endif
 
 // Android: open or close the soft keyboard for a field (as in NavTools).
@@ -326,23 +290,23 @@ std::string Utf8Of(const wxString& text) {
     return buffer.data() ? std::string(buffer.data()) : std::string();
 }
 
-// Android (OpenCPN 5.14, wxQt 3.1.0), pelo opencpn.log do SM-S938B:
-// - um toque no painel chega como dois ou mais cliques em menos de meio
-//   segundo; uma caixa marcava e desmarcava. Só o primeiro clique de cada
-//   controle numa rajada vale (RepeatGuard); a caixa repetida volta atrás;
-// - o texto de uma caixa de marcar recebe o toque, mas sem a caixa: tocar
-//   no texto marca a caixa da mesma linha;
-// - o painel não recebe o movimento do dedo (o press e o release chegam
-//   juntos), por isso a rolagem é pelos botões ▲ ▼ e pela barra;
-// - um toque ao lado do quadrado da caixa (ou que escorrega antes de soltar)
-//   chega à caixa mas não a marca: se o press e o release foram na mesma
-//   caixa e nenhum clique veio, o filtro marca a caixa (on_box_tap);
-// - o painel não se redesenha depois de uma mudança até ser escondido e
-//   mostrado de novo: depois de cada clique que vale, on_changed;
-// - a rajada também traz um release sem press antes (log da 1.0.17): um
-//   clique só vale se um press chegou ao próprio controle antes dele.
-// As primeiras 2000 entradas vão para o opencpn.log, com o nome de cada
-// controle, para comparar com uma gravação da tela.
+// Android (OpenCPN 5.14, wxQt 3.1.0), from the SM-S938B opencpn.log:
+// - one tap on the panel arrives as two or more clicks in under half a
+//   second; a checkbox toggled on and back off. Only the first click per
+//   control in a burst counts (RepeatGuard); a repeated checkbox is reverted;
+// - a checkbox's label receives the tap without toggling the box: tapping
+//   the label toggles the checkbox on that row;
+// - the panel receives no finger motion (press and release arrive together),
+//   so scrolling uses the ▲ ▼ buttons and the scroll bar;
+// - a tap beside the checkbox square (or one that slips before release)
+//   reaches the checkbox without toggling it: if press and release land on
+//   the same checkbox and no click follows, the filter toggles it (on_box_tap);
+// - the panel does not redraw after a change until hidden and shown again:
+//   after each accepted click, call on_changed;
+// - a burst can also include a release without a prior press (1.0.17 log):
+//   a click counts only if a press reached that control first.
+// The first 2000 entries go to opencpn.log with each control's name, to
+// compare against a screen recording.
 class TouchPanelFilter : public wxEventFilter {
 public:
     TouchPanelFilter(wxWindow* panel, std::function<bool(wxWindow*)> on_label_tap,
@@ -362,7 +326,7 @@ public:
         wxWindow* target = wxDynamicCast(event.GetEventObject(), wxWindow);
         const bool inside = IsInside(target, m_panel);
         if (type == wxEVT_MOTION) {
-            // Só para saber se algum movimento do dedo chega ao painel.
+            // Diagnostic: check whether finger drag motion reaches the panel.
             if (inside && static_cast<wxMouseEvent&>(event).LeftIsDown() && m_motions_logged < 10) {
                 ++m_motions_logged;
                 Log(type, target, inside, event, "");
@@ -372,7 +336,7 @@ public:
         int result = Event_Skip;
         const char* note = "";
         if (type == wxEVT_LEFT_DOWN || type == wxEVT_LEFT_DCLICK) {
-            // Segundo toque rápido: o Qt manda um duplo clique no lugar do press.
+            // Fast second tap: Qt sends a double-click instead of a press.
             if (inside) {
                 if (wxDynamicCast(target, wxControl) && !wxDynamicCast(target, wxStaticText)) {
                     m_down_control = target;
@@ -383,7 +347,7 @@ public:
                     m_pressed_box = box;
                     m_box_clicked = false;
                 } else if (m_pressed_box && !IsInside(m_pressed_box, target)) {
-                    // O press que sobe da caixa aos pais não apaga; um em outro controle apaga.
+                    // A press bubbling from the box to ancestors does not clear it; a press elsewhere does.
                     m_pressed_box = nullptr;
                 }
             }
@@ -394,9 +358,9 @@ public:
             auto* box = wxDynamicCast(target, wxCheckBox);
             if (inside && box && box == m_pressed_box) {
                 m_pressed_box = nullptr;
-                // O clique nativo, quando vem, chega logo depois do release.
-                // Depois dele, se não veio, a caixa é marcada pelo painel.
-                // A lista de marcações pode recriar a caixa antes disso.
+                // The native click, if any, arrives right after release.
+                // If none arrives, the panel toggles the checkbox instead.
+                // Rebuilding rows may destroy the checkbox before CallAfter runs.
                 wxWeakRef<wxCheckBox> pressed(box);
                 m_panel->CallAfter([this, pressed] {
                     if (pressed && !m_box_clicked && m_on_box_tap) {
@@ -408,7 +372,7 @@ public:
             if (type == wxEVT_CHECKBOX) {
                 m_box_clicked = true;
             }
-            // Clique do próprio painel (texto da caixa, toque ao lado) não tem press.
+            // Synthetic click from the panel itself (label tap or side tap) has no press.
             const bool synthetic = m_allow_next;
             m_allow_next = false;
             const bool pressed = synthetic || (target == m_down_control && m_down_fresh);
@@ -436,7 +400,7 @@ public:
         return result;
     }
 
-    // Para o painel registrar o que faz por conta própria (marcar, redesenhar).
+    // Lets the panel log its own touch actions (checkbox toggles, scrolls, repaints).
     void Note(const wxString& text) {
         if (m_left <= 0) {
             return;
@@ -445,7 +409,7 @@ public:
         wxLogMessage("lop touch: %s", text);
     }
 
-    // O próximo clique é do próprio painel e não precisa de press.
+    // The next click is generated by the panel itself and needs no prior press.
     void AllowNext() { m_allow_next = true; }
 
 private:
@@ -1274,14 +1238,6 @@ void LopPanel::AddLopButtons(wxWindow* parent, wxSizer* body, int gap, double ui
     m_use_current->Hide();
     body->Add(current_row, 0, wxLEFT | wxRIGHT | wxTOP | wxEXPAND, gap);
     m_use_current->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { UseCurrent(); });
-#if defined(__WXQT__)
-    if (TouchLayout()) {
-        if (QWidget* widget = m_use_current->GetHandle()) {
-            // Non-text touch controls receive Qt::NoFocus via DisableTouchFocus().
-            new PressWatch(widget, [this](const char* what) { TouchNote(wxString::Format("use qt %s", what)); });
-        }
-    }
-#endif
     m_gps_check = new wxStaticText(parent, wxID_ANY, "");
     m_gps_check->SetName("GPS check");
     m_gps_check->Hide();
@@ -1668,14 +1624,6 @@ void LopPanel::ShowState(const LopPanelState& state) {
     if (m_use_current->IsShown() != m_current_offered) {
         m_use_current->Show(m_current_offered);
         relayout = true;
-        // Where Use ends up after the relayout (0.3.2, diagnostic).
-        CallAfter([this] {
-            const wxRect at = m_use_current->GetRect();
-            const wxRect screen = m_use_current->GetScreenRect();
-            TouchNote(wxString::Format("use row offered %d shown %d at %d,%d %dx%d screen %d,%d line \"%s\"",
-                                       m_current_offered ? 1 : 0, m_use_current->IsShown() ? 1 : 0, at.x, at.y,
-                                       at.width, at.height, screen.x, screen.y, m_raw_text[m_current]));
-        });
     }
     text(m_hint, state.hint);
     text(m_position, state.position_line);
