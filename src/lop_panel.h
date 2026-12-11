@@ -191,7 +191,8 @@ private:
     wxTextCtrl* m_select_on_up = nullptr;
     int m_wrap = 0;
     wxSizerItem* m_bar_pad = nullptr;  // touch: room kept free for the scroll bar
-    std::map<wxStaticText*, wxString> m_raw_text;  // labels before Wrap
+    std::map<wxStaticText*, wxString> m_raw_text;    // labels before Wrap
+    std::map<wxStaticText*, wxSize> m_wrapped_size;  // last laid-out label best size
     bool m_repaint_pending = false;
     bool m_use_pending = false;  // Use tapped, work waits for CallAfter (0.3.2)
     wxTimer m_repaint_timer;

@@ -888,9 +888,9 @@ LopPanel::LopPanel(wxWindow* parent, LopHost* host, const LopPanelValues& values
     m_position = new wxStaticText(p, wxID_ANY, "");
     m_source = new wxStaticText(p, wxID_ANY, "");
     m_heading = new wxStaticText(p, wxID_ANY, "");
-    body->Add(m_position, 0, wxLEFT | wxRIGHT | wxTOP, gap);
-    body->Add(m_source, 0, wxLEFT | wxRIGHT, gap);
-    body->Add(m_heading, 0, wxLEFT | wxRIGHT | wxBOTTOM, gap);
+    body->Add(m_position, 0, wxLEFT | wxRIGHT | wxTOP | wxEXPAND, gap);
+    body->Add(m_source, 0, wxLEFT | wxRIGHT | wxEXPAND, gap);
+    body->Add(m_heading, 0, wxLEFT | wxRIGHT | wxBOTTOM | wxEXPAND, gap);
 
     if (TouchLayout()) {
         EnlargeForTouch(m_scroll, lop::TouchSizesFor(ui));
@@ -1491,19 +1491,48 @@ void LopPanel::ApplyLopFields() {
 void LopPanel::ShowState(const LopPanelState& state) {
     bool relayout = false;
     bool changed = false;
-    auto text = [this, &relayout](wxStaticText* label, const wxString& value) {
-        if (m_raw_text[label] != value) {
+    auto refresh_label = [](wxStaticText* label) {
+        label->Refresh();
+        label->Update();
+#if defined(__WXQT__)
+        if (QWidget* widget = label->GetHandle()) {
+            widget->update();
+            widget->repaint();
+        }
+#endif
+    };
+    auto text = [this, &relayout, &refresh_label](wxStaticText* label, const wxString& value) {
+        const bool want_shown = !value.empty();
+        const bool shown_changed = label->IsShown() != want_shown;
+        const bool text_changed = m_raw_text[label] != value;
+        if (text_changed) {
             m_raw_text[label] = value;
             label->SetLabel(value);
             if (TouchLayout() && m_wrap > 0) {
                 label->Wrap(m_wrap);
             }
             label->InvalidateBestSize();
+        }
+        if (shown_changed) {
+            label->Show(want_shown);
             relayout = true;
         }
-        if (label->IsShown() != !value.empty()) {
-            label->Show(!value.empty());
+        if (!text_changed && !shown_changed) {
+            return;
+        }
+        const wxSize best = want_shown ? label->GetBestSize() : wxSize(0, 0);
+        const auto it = m_wrapped_size.find(label);
+        const bool had_size = it != m_wrapped_size.end();
+        const wxSize prev_size = had_size ? it->second : wxSize(-1, -1);
+        const bool height_changed = !had_size || prev_size.GetHeight() != best.GetHeight();
+        const bool width_overflow =
+            want_shown && best.GetWidth() > label->GetSize().GetWidth() &&
+            (!TouchLayout() || !had_size || best.GetWidth() > prev_size.GetWidth());
+        if (shown_changed || height_changed || width_overflow) {
+            m_wrapped_size[label] = best;
             relayout = true;
+        } else if (want_shown) {
+            refresh_label(label);
         }
     };
     if (m_override->GetValue() != state.override_on) {
@@ -1628,6 +1657,7 @@ void LopPanel::WrapStatus() {
             entry.first->Wrap(m_wrap);
         }
         entry.first->InvalidateBestSize();
+        m_wrapped_size[entry.first] = entry.first->IsShown() ? entry.first->GetBestSize() : wxSize(0, 0);
     }
 }
 
