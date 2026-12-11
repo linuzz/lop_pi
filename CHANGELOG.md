@@ -5,6 +5,20 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions:
 
 ## [Unreleased]
 
+## [0.3.5] - 2026-12-11
+
+### Added
+
+- Android: smooth 1:1 finger-swipe scrolling inside the panel with finer
+  vertical scroll units, blocking accidental taps, toggles, and keyboard open
+  on drag release.
+
+### Fixed
+
+- Android: recompose visible status labels (such as `DR position:`) silently
+  after unchanged-height text updates without per-second relayouts or
+  `opencpn.log` spam.
+
 ## [0.3.4] - 2026-12-11
 
 ### Changed
