@@ -299,7 +299,7 @@ bool IsScrollBarWindow(wxWindow* window) {
         return true;
     }
 #endif
-    return wxString::FromAscii(window->GetClassInfo()->GetClassName()) == "wxScrollBar";
+    return wxString(window->GetClassInfo()->GetClassName()) == "wxScrollBar";
 }
 
 bool PointerInScroll(wxWindow* scroll, wxWindow* target, const wxMouseEvent& mouse, int& out_y) {
