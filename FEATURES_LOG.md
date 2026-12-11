@@ -21,6 +21,10 @@ Request (2026-12-08): "I want to create plugin for OpenCPN that creates a functi
 
 `lop_pi` plugin (API 1.18) for Windows Win32, Ubuntu, Flatpak and Android arm64, with its own CI and releases like NavTools. Its catalog entries are in the shared catalog `linuzz/opencpn-plugin-catalog` (opencpn-plugin-catalog cycle 001; owner, 2026-12-10: "you can proceed up until task 11"), which replaces the own `catalog` release. The toolbar button is the standard "Line of Position" (LOP) icon from IMO MSC.1/Circ.1609 (annex, p. 19): a circle with the letters **LOP** and an arrow rising to the right, in filled shapes, plate `#282828` and drawing `#B4B4B4` (rollover `#FFFFFF`, toggled `#898989`/`#FFFFFF`), safe in nanosvg. Request (2026-12-08, 001 test): "you didn't check on the standard if there is a standar Icon for this. there is." The button stays checked while the LOP panel is open. Request (2026-12-08): "it does not show the LOP icon on the bar selected when I have the LOP dialog open".
 
+Changes authorized by Linus:
+
+- 2026-12-11, 0.3.4 (issue #8): `lop_pi::GetPlugInVersionPatch` bumped from `3` to `4` for the 0.3.4 Android scroll and touch safety build. His words: "Yes", answering "Do you approve this plan and explicitly authorize changes to the 5 core-function items listed above (`LopPanel`, `LopPanel::AddLopButtons`, `LopPanel::RebuildLopRows`, `LopIconButton::AcceptsFocus`, and `lop_pi::GetPlugInVersionPatch`)?" (cycle 005, 03).
+
 <a id="v010-estimada"></a>
 ## 0.1.0 — dead reckoning (in force)
 
@@ -31,6 +35,7 @@ The estimated position starts from a point: the GPS position, a point tapped on 
 Changes authorized by Linus:
 
 - 2026-12-09, 0.3.0 (issue #5): the panel's **Use** (current from the fix) writes the set and drift into the Set and Drift fields and applies them through the existing `LopPanel::ApplyNumber` -> `lop_pi::OnSet`/`OnDrift`, as if typed and confirmed; those functions are unchanged. His words: "I authorize all of them", answering "Do you authorize all four core changes, or only some of them?" (cycle 003, 03).
+- 2026-12-11, 0.3.4 (issue #8): `LopPanel::PrepareField` guards its `CallAfter` text-selection callback with `wxWeakRef<wxTextCtrl>` so destroying a dynamic LOP field right after tapping cannot dereference a dangling pointer; field behavior unchanged. His words: "Yes", answering the 5-item core authorization logged under `v010-plugin` (cycle 005, 03).
 
 <a id="v010-sobrepor"></a>
 ## 0.1.0 — Override GPS (in force)
@@ -64,6 +69,7 @@ Changes authorized by Linus:
 - 2026-12-08, 0.2.3 (issue #3): the half widths of **Start from GPS** and **Set here** come from the scroll window's real client width when that is less than the estimate (**Set here** ran under the scroll bar on the phone). His words: "1.ok", answering "Authorize the two core changes (LopIconButton hover/press; panel width from real client width)?" (cycle 002, 04).
 - 2026-12-09, 0.3.0 (issue #5): a row under the LOP lines, `Current 123° 1.4 kn · 0 h 42 min` with a **Use** button, hidden until a fix; grey with the reason when not offered. `LopPanel::FitTouchWidths` gives **Use** the height of **Start from GPS**; existing controls unchanged. His words: "I authorize all of them", answering "Do you authorize all four core changes, or only some of them?" (cycle 003, 03).
 - 2026-12-08, 0.2.2 (issue #3): on touch screens (Android), **Start from GPS** and **Set here** each take half the panel width beside the scroll bar, still the same size as each other, same place and labels; desktop unchanged. Before, the row ran under the scroll bar at 360 dp. His words: "all approved including step 5" (step 5 of the 0.2.2 plan: this resize).
+- 2026-12-11, 0.3.4 (issue #8): on touch, `LopPanel` applies `Qt::NoFocus` and a `wxEVT_CHILD_FOCUS` guard to all non-text controls inside `m_scroll`; `ShowState` adds `wxEXPAND` on `m_position`/`m_source`/`m_heading` and refreshes unchanged-height labels directly instead of relayouting every second; touch `LINEUP`/`LINEDOWN` and `QScrollBar::setSingleStep` step ~1/4 viewport (`>= 2` units), `PAGEUP`/`PAGEDOWN` and `ScrollPage` clamp 4/5 viewport to `[0, max_y]`, `Layout`/`FitInside` preserve scroll offset, `NarrowToScrollRoom` widens `m_wrap` with hysteresis, and parent-canvas resize re-calls `KeepInsideWorkArea` (unbound in `~LopPanel`); desktop unchanged. His words: "Yes", answering the 5-item core authorization logged under `v010-plugin` (cycle 005, 03).
 
 <a id="v020-ldp"></a>
 ## 0.2.0 — lines of position, LOP-first (in force)
@@ -73,6 +79,10 @@ Request (2026-12-08, issue #3): "fixes 1-7 from methods.md"; the user picks the 
 Buttons **B**, **R**, **T** (icon and short label, full name in the tooltip). Tap one, tap the object on the chart (T: two marks), type the value; the next button saves it. R keeps the last object. Each LOP has a type, source, time and inputs; its time is the PC time, shown as `⏱ hh:mm`, typed over by hand. A fix appears where the last two LOPs cross (methods 1-7), nearest the DR position. LOPs, objects and the fix are drawn on the chart with Override GPS on or off.
 
 Where: `lop::Lop`, `lop::FixFromLops`, `lop::LopTrace` (`src/core/lop.cpp`); `LopPanel::AddLopButtons`, `LopPanel::RebuildLopRows` (`src/lop_panel.cpp`); `lop_pi::OnLopAdd`, `lop_pi::LopTap`, `lop_pi::DrawLops` (`src/lop_pi.cpp`); `lop::DrawLopsDC`, `lop::DrawLopsGL` (`src/overlay_draw.cpp`).
+
+Changes authorized by Linus:
+
+- 2026-12-11, 0.3.4 (issue #8): `LopPanel::AddLopButtons` removes the temporary 0.3.2–0.3.3 `PressWatch` diagnostic and single-button `Qt::NoFocus` (now unified in `DisableTouchFocus`); `LopPanel::RebuildLopRows` applies touch `Qt::NoFocus` to dynamic LOP `×` buttons, calls `NarrowToScrollRoom` (plus `CallAfter`), and preserves scroll offset across rebuilds. His words: "Yes", answering the 5-item core authorization logged under `v010-plugin` (cycle 005, 03).
 
 <a id="v020-navio"></a>
 ## 0.2.0 — own ship to the fix (superseded by [0.2.1, fix as a mark](#v021-marca))
@@ -109,6 +119,7 @@ Where: `LopIconButton`, `LopPanel::AddLopButtons`, `LopPanel::FitTouchWidths` (`
 Changes:
 - 2026-12-08, 0.2.3 (issue #3): `LopIconButton` shows hover and press. The frame's edge turns the highlight colour at double width, and a pressed icon is drawn 25% darker. Before, only the fill behind the opaque icon changed, so nothing showed. His words: "1.ok", answering "Authorize the two core changes (LopIconButton hover/press; panel width from real client width)?" (cycle 002, 04).
 - 2026-12-08, 0.2.3 (issue #3): on touch, `LopPanel::KeepInsideWorkArea` narrows the width the tiles share to the scroll window's real client width when that is less than the estimate. On the phone the Fix tile and each LOP row's ✕ ran under the scroll bar. 0.2.4: the room is measured through Qt (scroll area width less its bar, at most the viewport) and checked again on each resize (`LopPanel::NarrowToScrollRoom`), because wxQt's client size still counted the bar. 0.2.5: the 0.2.4 log showed wx laying the content out over 1078 px for a 934 px viewport, so the bar's width is kept free by a spacer on the right (`m_bar_pad`). This is the same authorized change, made to work. His words: "1.ok", answering "Authorize the two core changes (LopIconButton hover/press; panel width from real client width)?" (cycle 002, 04).
+- 2026-12-11, 0.3.4 (issue #8): `LopIconButton::AcceptsFocus` returns `false` on `TouchLayout()` so tapping **B**/**R**/**T**/**Fix** tiles never triggers focus auto-scroll on Android (desktop focus unchanged); `LopPanel::NarrowToScrollRoom` widens `m_wrap` with hysteresis and `LopPanel::KeepInsideWorkArea` re-runs on touch parent-canvas resize (unbound in `~LopPanel`). His words: "Yes", answering the 5-item core authorization logged under `v010-plugin` (cycle 005, 03).
 
 <a id="v030-corrente"></a>
 ## 0.3.0 — current from the fix, GPS check (in force)
@@ -124,3 +135,4 @@ Changes authorized by Linus:
 - 2026-12-09, 0.3.1 (issue #5): `lop::kMinCurrentRunS` goes from 600 s to 120 s, so a fix offers the current after a 2 min run. His words: "I can't take 10 minutes to test each fix. let the manual fixes correct set/drift in 2 minutes instead of 10", then "yes I aprove the recomendation", answering "Do you approve the 2 min plan, including the `CurrentFromFix` authorization and the push, with the Kalman filter added to the backlog?" (cycle 003, 04). A Kalman filter over successive fixes is the follow-up for the fix-error risk.
 - 2026-12-09, 0.3.2 (issue #5): `LopPanel::UseCurrent` does its work in a `CallAfter`, after the button's own click event, and the panel logs Qt presses on **Use** and the row's state (Android crash on **Use** in 0.3.1). Same result for the navigator. His words: "yes", answering "Do you approve this plan, including the core change to `UseCurrent` and the push?" (cycle 003, 04).
 - 2026-12-09, 0.3.3 (issue #5): on Android, **Use** takes no keyboard focus (`Qt::NoFocus`); the Qt log on **Use** also records focus and tooltip events (0.3.2 still crashed on a tap on **Use**). His words: "I approve", answering "Do you approve this plan, including the core change and the push?" (cycle 003, 04).
+- 2026-12-11, 0.3.4 (issue #8): removed the temporary 0.3.2–0.3.3 `PressWatch` and `use row offered` diagnostics from `LopPanel::AddLopButtons` and `LopPanel::ShowState` (`LopPanel::UseCurrent` untouched; touch `Qt::NoFocus` now covers all non-text controls in the panel). His words: "Yes", answering the 5-item core authorization logged under `v010-plugin` (cycle 005, 03).
