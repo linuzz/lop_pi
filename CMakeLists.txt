@@ -42,7 +42,7 @@ endif()
 
 if(LOP_BUILD_TESTS)
   enable_testing()
-  add_executable(lop_tests tests/test_main.cpp tests/test_icon.cpp tests/test_dr.cpp tests/test_nmea.cpp tests/test_override.cpp tests/test_lop.cpp tests/test_current_fix.cpp)
+  add_executable(lop_tests tests/test_main.cpp tests/test_icon.cpp tests/test_dr.cpp tests/test_nmea.cpp tests/test_override.cpp tests/test_lop.cpp tests/test_current_fix.cpp tests/test_touch.cpp)
   target_link_libraries(lop_tests PRIVATE lop_core)
   target_compile_definitions(lop_tests PRIVATE LOP_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
   if(MSVC)

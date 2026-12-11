@@ -145,4 +145,29 @@ inline PxRect BottomSheetRect(const PxRect& work_area, int content_height, doubl
     return out;
 }
 
+// Update label wrap width from available scroll-room width with hysteresis.
+// Ignores pre-layout widths below min_valid_px, narrows immediately so controls
+// stay clear of the scroll bar, and widens only when available width grows by
+// more than widen_hysteresis_px (avoiding scroll-bar show/hide oscillation).
+inline int NextWrapWidth(int current_wrap, int available_px, int min_valid_px, int min_wrap_px,
+                         int widen_hysteresis_px) {
+    const int min_valid = min_valid_px > 0 ? min_valid_px : 1;
+    if (available_px < min_valid) {
+        return current_wrap > 0 ? current_wrap : 0;
+    }
+    const int floor_w = min_wrap_px > 0 ? min_wrap_px : 1;
+    const int target = available_px < floor_w ? floor_w : available_px;
+    if (current_wrap <= 0) {
+        return target;
+    }
+    if (target < current_wrap) {
+        return target;
+    }
+    const int hyst = widen_hysteresis_px > 0 ? widen_hysteresis_px : 0;
+    if (static_cast<long long>(target) - current_wrap > hyst) {
+        return target;
+    }
+    return current_wrap;
+}
+
 }  // namespace lop
