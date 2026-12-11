@@ -279,6 +279,30 @@ void EnlargeForTouch(wxWindow* root, const lop::TouchSizes& sizes) {
     }
 }
 
+// On touch (wxQt), buttons, checkboxes, and tiles do not need keyboard focus.
+// Giving them Qt::NoFocus prevents Qt from focusing a tapped control near the
+// bottom edge and triggering wxScrolledWindow auto-scroll during a tap.
+void DisableTouchFocus(wxWindow* root) {
+#if defined(__WXQT__)
+    if (!root) {
+        return;
+    }
+    for (wxWindow* child : root->GetChildren()) {
+        if (wxDynamicCast(child, wxTextCtrl)) {
+            continue;
+        }
+        if (!wxDynamicCast(child, wxScrolledWindow)) {
+            if (QWidget* widget = child->GetHandle()) {
+                widget->setFocusPolicy(Qt::NoFocus);
+            }
+        }
+        DisableTouchFocus(child);
+    }
+#else
+    (void)root;
+#endif
+}
+
 // Controls in one set get one size (owner: equal sizes in sets).
 void EqualizeWidths(std::initializer_list<wxWindow*> controls) {
     int width = 0;
@@ -543,7 +567,7 @@ public:
         return changed;
     }
 
-    bool AcceptsFocus() const override { return IsEnabled(); }
+    bool AcceptsFocus() const override { return !TouchLayout() && IsEnabled(); }
 
 private:
     int FrameSide() const { return m_frame_side > 0 ? m_frame_side : FromDIP(48); }
@@ -773,6 +797,13 @@ LopPanel::LopPanel(wxWindow* parent, LopHost* host, const LopPanelValues& values
             event.Skip();
             CallAfter([this] { NarrowToScrollRoom(); });
         });
+        // Block wxScrolledWindow auto-scroll for non-text controls on touch;
+        // text fields still skip so tapping an input can scroll it into view.
+        m_scroll->Bind(wxEVT_CHILD_FOCUS, [](wxChildFocusEvent& event) {
+            if (wxDynamicCast(event.GetWindow(), wxTextCtrl)) {
+                event.Skip();
+            }
+        });
         auto* bar_panel = new wxPanel(this);
         auto* bar = new wxBoxSizer(wxHORIZONTAL);
         auto* up = new wxButton(bar_panel, wxID_ANY, wxString::FromUTF8("\xE2\x96\xB2"));
@@ -785,6 +816,7 @@ LopPanel::LopPanel(wxWindow* parent, LopHost* host, const LopPanelValues& values
         bar->Add(up, 0, wxRIGHT, FromDIP(8));
         bar->Add(down, 0);
         bar_panel->SetSizer(bar);
+        DisableTouchFocus(bar_panel);
         up->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { ScrollPage(-1); });
         down->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { ScrollPage(1); });
         root->Add(bar_panel, 0, wxLEFT | wxRIGHT | wxTOP, FromDIP(4));
@@ -862,6 +894,7 @@ LopPanel::LopPanel(wxWindow* parent, LopHost* host, const LopPanelValues& values
 
     if (TouchLayout()) {
         EnlargeForTouch(m_scroll, lop::TouchSizesFor(ui));
+        DisableTouchFocus(m_scroll);
     }
     if (TouchLayout()) {
         // wxQt lays the content out across the scroll bar too (its client
@@ -1076,10 +1109,14 @@ void LopPanel::PrepareField(wxTextCtrl* field) {
             return;
         }
         m_select_on_up = nullptr;
-        CallAfter([this, field] {
-            field->SelectAll();
+        wxWeakRef<wxTextCtrl> target(field);
+        CallAfter([this, target] {
+            if (!target) {
+                return;
+            }
+            target->SelectAll();
             if (TouchLayout()) {
-                ShowSoftKeyboard(field);
+                ShowSoftKeyboard(target.get());
             }
         });
     });
@@ -1196,11 +1233,7 @@ void LopPanel::AddLopButtons(wxWindow* parent, wxSizer* body, int gap, double ui
 #if defined(__WXQT__)
     if (TouchLayout()) {
         if (QWidget* widget = m_use_current->GetHandle()) {
-            // Qt gives a pressed button focus before any filter sees the
-            // press; wx then scrolls the panel to the focused child. Use may
-            // sit partly below the panel's edge (0.3.2 log), and both crashes
-            // came on a tap on Use. Use needs no keyboard: no focus (0.3.3).
-            widget->setFocusPolicy(Qt::NoFocus);
+            // Non-text touch controls receive Qt::NoFocus via DisableTouchFocus().
             new PressWatch(widget, [this](const char* what) { TouchNote(wxString::Format("use qt %s", what)); });
         }
     }
@@ -1338,6 +1371,7 @@ void LopPanel::RebuildLopRows() {
     if (TouchLayout()) {
         const lop::TouchSizes sizes = lop::TouchSizesFor(ui);
         EnlargeForTouch(m_scroll, sizes);
+        DisableTouchFocus(m_scroll);
         FitTouchWidths();  // EnlargeForTouch widened the rows again
         // Narrower than other fields so a row fits 360 dp: "235.5" and
         // "⏱ 14:32"; × square.
