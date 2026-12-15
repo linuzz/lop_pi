@@ -1,6 +1,8 @@
+#include "dash_line.h"
 #include "running_fix.h"
 #include "test_support.h"
 
+#include <array>
 #include <cmath>
 #include <vector>
 
@@ -264,9 +266,49 @@ void Warnings() {
     CHECK_NEAR(still.lops[0].time_s, 0, 1e-9);
 }
 
+double DashLength(const std::array<lop::DashPt, 2>& dash) {
+    return std::hypot(dash[1].x - dash[0].x, dash[1].y - dash[0].y);
+}
+
+void Dashes() {
+    // T16: the transferred LOP's dashes.
+    const auto plain = lop::DashPolyline({{0, 10}, {160, 10}}, 12, 8, 200, 100, 0);
+    CHECK(plain.size() == 8);
+    for (const auto& dash : plain) {
+        CHECK_NEAR(DashLength(dash), 12, 1e-9);
+    }
+    // The pattern runs on across a vertex: the dash 40-52 comes in two.
+    const auto bent = lop::DashPolyline({{0, 10}, {45, 10}, {45, 55}}, 12, 8, 200, 100, 0);
+    CHECK(bent.size() == 6);
+    if (bent.size() == 6) {
+        CHECK_NEAR(DashLength(bent[2]) + DashLength(bent[3]), 12, 1e-9);
+    }
+    // Off-screen length gives no dashes.
+    const auto far_out = lop::DashPolyline({{-1e5, 10}, {1e5, 10}}, 12, 8, 100, 100, 0);
+    CHECK(!far_out.empty());
+    CHECK(far_out.size() <= 7);
+    for (const auto& dash : far_out) {
+        for (const lop::DashPt& p : dash) {
+            CHECK(p.x >= -1e-6 && p.x <= 100 + 1e-6);
+            CHECK_NEAR(p.y, 10, 1e-6);
+        }
+    }
+    CHECK(lop::DashPolyline({{-50, -50}, {200, -50}}, 12, 8, 100, 100, 0).empty());
+    CHECK(lop::DashPolyline({{0, 10}, {1e6, 10}}, 1, 1, 1e6, 100, 0).size() == lop::kMaxDashes);
+    // No dash goes over a point off the projection.
+    const auto broken = lop::DashPolyline({{0, 10}, {20, 10}, {NAN, NAN}, {60, 10}, {80, 10}}, 12, 8, 100, 100, 0);
+    CHECK(broken.size() == 2);
+    for (const auto& dash : broken) {
+        CHECK(dash[1].x <= 20 || dash[0].x >= 60);
+    }
+    CHECK(lop::DashPolyline({{0, 10}, {160, 10}}, 0, 8, 200, 100, 0).empty());
+    CHECK(lop::DashPolyline({}, 12, 8, 200, 100, 0).empty());
+}
+
 }  // namespace
 
 void RunRunningFixTests() {
+    Dashes();
     MotionLegs();
     MotionLogBounds();
     SameObject();

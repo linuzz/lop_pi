@@ -32,7 +32,7 @@ set(LOP_PKG_VERSION "${PROJECT_VERSION}${LOP_VERSION_SUFFIX}")
 
 find_package(Python3 COMPONENTS Interpreter REQUIRED)
 
-add_library(lop_core STATIC src/core/toolbar_icon.cpp src/core/dr.cpp src/core/nmea_out.cpp src/core/priority_maps.cpp src/core/lop.cpp src/core/current_fix.cpp src/core/running_fix.cpp)
+add_library(lop_core STATIC src/core/toolbar_icon.cpp src/core/dr.cpp src/core/nmea_out.cpp src/core/priority_maps.cpp src/core/lop.cpp src/core/current_fix.cpp src/core/running_fix.cpp src/core/dash_line.cpp)
 target_include_directories(lop_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src/core")
 if(MSVC)
   target_compile_options(lop_core PRIVATE /utf-8 /W4 /EHsc)
