@@ -166,6 +166,8 @@ private:
     void ApplyLopFields();
     void FitTouchWidths();  // touch: rows sized from the panel width
     void UseCurrent();
+    void ToggleDanger();
+    int WrapWidthFor(wxStaticText* label) const;
 
     LopHost* m_host = nullptr;
     bool m_allow_destroy = false;
@@ -190,6 +192,12 @@ private:
     LopIconButton* m_lop_buttons[4] = {nullptr, nullptr, nullptr, nullptr};  // B R T Fix
     wxFlexGridSizer* m_lop_grid = nullptr;
     wxStaticText* m_lop_line = nullptr;
+    wxStaticText* m_lop_note = nullptr;  // triangle size / large-triangle or poor-cut warning
+    wxButton* m_danger = nullptr;
+    bool m_danger_visible = false;
+    bool m_danger_armed = false;
+    bool m_danger_snapped = false;
+    bool m_danger_pending = false;
     wxStaticText* m_current = nullptr;  // "Current 123° 1.4 kn · 0 h 42 min"
     wxButton* m_use_current = nullptr;
     wxStaticText* m_gps_check = nullptr;
