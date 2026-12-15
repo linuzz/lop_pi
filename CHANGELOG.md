@@ -5,6 +5,28 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions:
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-15
+
+### Added
+
+- **Running fix, same or different objects (methods 10–11):** when the LOPs
+  used are 2 min or more apart, or two bearings to the same object have
+  different times, each earlier LOP is moved along the ship's run to the time
+  of the latest one. Works for bearings, transits and ranges, with two or
+  three LOPs.
+- The run follows the DR legs across changes of heading, speed, set and
+  drift; without DR it uses the motion in force now (or the GPS COG and SOG).
+- Transferred LOPs are drawn dashed beside the solid originals, on DC, OpenGL
+  and Android OpenGL ES 2.
+- The panel shows the interval (`Δt`), warns above 30 min
+  (`Interval > 30 min — low accuracy`) and asks for a speed when the run is
+  not known. The **Fix** mark's description names a running fix.
+
+### Changed
+
+- Editing a LOP time, the heading, the speed, the set or the drift redoes the
+  fix and redraws the chart at once.
+
 ## [0.4.1] - 2026-12-15
 
 ### Fixed

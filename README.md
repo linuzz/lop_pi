@@ -99,6 +99,22 @@ The **B**, **R**, **T** and **Fix** tiles sit under **Start from GPS** and
   - **Vertex nearest danger:** when a triangle exists, **Danger** lets you
     tap a charted danger to snap the fix to the closest triangle vertex (tap
     **Centre** to return to the centroid).
+- **Running fix** (methods 10–11, Miguens Vol. I PDF pp. 174–178): when the
+  LOPs used are 2 min or more apart, or when two bearings to the same object
+  (within 0.05 NM) have different times, the plugin moves each earlier LOP
+  along the ship's run to the time of the latest one, then crosses them.
+  - The line under the tiles reads `Running fix ... at 14:32 (Δt 18 min)`.
+    The fix time is the latest LOP time.
+  - The chart keeps the original LOPs as solid lines and adds each
+    transferred LOP as a dashed line in the same colour.
+  - While DR runs, the run follows each change of heading, speed, set and
+    drift, for the last 6 h. For any time without DR, the plugin uses the
+    motion in force now: the heading, speed, set and drift in the panel, or
+    the GPS COG and SOG when those give no speed and **Override GPS** is off.
+    The history starts again when OpenCPN restarts.
+  - `Interval > 30 min — low accuracy` is a warning only; **Fix** still works.
+  - `Running fix needs speed (STW or GPS SOG)` means that the plugin knows no
+    run for the ship. Type the speed to get the fix.
 - Each LOP row shows its time, `⏱ hh:mm` from the PC clock; tap it and type
   `hh:mm` to change it. **×** removes the LOP.
 - **Fix** (`⌖`): records the fix as a chart mark, OpenCPN's **circle** mark, named
@@ -106,7 +122,9 @@ The **B**, **R**, **T** and **Fix** tiles sit under **Start from GPS** and
   description. When moving (`SOG > 0` from DR or fresh GPS), the fix time
   is the fastest-changing LOP (`V |sin(B - C)|` for bearings/transits,
   `V |cos(B - C)|` for ranges; Miguens Vol. I pp. 143–144); otherwise, the
-  latest LOP time. With **Override GPS** checked, own ship also goes to the
+  latest LOP time. A running fix always takes the latest LOP time, and its
+  description starts with `Running fix (LOP, Δt 18 min)`.
+  With **Override GPS** checked, own ship also goes to the
   fix (or snapped near-danger vertex) and DR runs on from it; with it off,
   own ship stays on the GPS. Marks are edited or deleted in the Route & Mark
   Manager.
