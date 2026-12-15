@@ -1,5 +1,6 @@
 #include "lop_pi.h"
 
+#include "dash_line.h"
 #include "display_scale.h"
 #include "nmea_out.h"
 #include "overlay_draw.h"
@@ -513,6 +514,23 @@ bool lop_pi::DrawLops(wxDC* dc, PlugIn_ViewPort* viewport, int canvas_index) {
     }
     if (kTouchInput) {
         scale = std::max(scale, UiScale());
+    }
+    // Transferred LOPs, dashed beside the solid originals (Miguens Vol. I PDF p. 174).
+    if (m_transfer.status == lop::TransferStatus::Ok && m_transfer.lops.size() == m_lops.size()) {
+        for (const int index : m_transfer.moved) {
+            const lop::Lop& line = m_transfer.lops[index];
+            const double to_centre = lop::RhumbInverse(line.object, centre).distance_nm;
+            const double length_nm = std::max(0.5, std::min(1000.0, screen_nm + to_centre));
+            std::vector<lop::DashPt> px;
+            for (const lop::LatLon& at : lop::LopTrace(line, length_nm)) {
+                const lop::LopPx p = to_px(at);
+                px.push_back({p.x, p.y});
+            }
+            for (const auto& dash : lop::DashPolyline(px, 12 * scale, 8 * scale, viewport->pix_width,
+                                                      viewport->pix_height, 32 * scale)) {
+                overlay.lines.push_back({{dash[0].x, dash[0].y}, {dash[1].x, dash[1].y}});
+            }
+        }
     }
     if (dc) {
         lop::DrawLopsDC(*dc, overlay, SchemeFrom(m_scheme), scale);
@@ -1073,6 +1091,10 @@ void lop_pi::RecordFixMark() {
     // original OpenCPN").
     PlugIn_Waypoint_Ex waypoint(at.lat, at.lon, wxString("circle"), name, GetNewGUID(), 1e9, true);
     wxString description = _("Manual fix (LOP):");
+    if (m_transfer.status == lop::TransferStatus::Ok) {
+        description = wxString::Format(_("Running fix (LOP, %s %d min):"), wxString::FromUTF8("\xCE\x94t"),
+                                       static_cast<int>(std::lround(m_transfer.interval_s / 60.0)));
+    }
     for (const int index : {m_fix.first, m_fix.second, m_fix.third}) {
         if (index >= 0 && static_cast<size_t>(index) < m_lops.size()) {
             description += " " + LopSummary(m_lops[index]);
