@@ -46,6 +46,8 @@ public:
     virtual void OnLopRemove(int index) = 0;
     // Fix: record the fix as a chart mark; with Override GPS, own ship too.
     virtual void OnFix() = 0;
+    // Danger: arm chart tap to pick vertex nearest danger, or return to centre.
+    virtual void OnDangerToggle() = 0;
     // Use: the panel put the fix's current in Set and Drift.
     virtual void OnCurrentUsed() = 0;
     // Button icon (a LopButton) at `px` square; may be invalid.
@@ -88,6 +90,10 @@ struct LopPanelState {
     std::vector<LopRowState> lops;
     unsigned lop_serial = 0;
     wxString lop_line;  // what to tap next, or the fix, or why there is none
+    wxString lop_note;  // triangle size / large-triangle or poor-cut warning
+    bool danger_visible = false;
+    bool danger_armed = false;
+    bool danger_snapped = false;
     bool fix_allowed = false;
     wxString fix_tip;
     // Current from the last fix: the row shows when current_line is not
@@ -160,6 +166,8 @@ private:
     void ApplyLopFields();
     void FitTouchWidths();  // touch: rows sized from the panel width
     void UseCurrent();
+    void ToggleDanger();
+    int WrapWidthFor(wxStaticText* label) const;
 
     LopHost* m_host = nullptr;
     bool m_allow_destroy = false;
@@ -184,6 +192,12 @@ private:
     LopIconButton* m_lop_buttons[4] = {nullptr, nullptr, nullptr, nullptr};  // B R T Fix
     wxFlexGridSizer* m_lop_grid = nullptr;
     wxStaticText* m_lop_line = nullptr;
+    wxStaticText* m_lop_note = nullptr;  // triangle size / large-triangle or poor-cut warning
+    wxButton* m_danger = nullptr;
+    bool m_danger_visible = false;
+    bool m_danger_armed = false;
+    bool m_danger_snapped = false;
+    bool m_danger_pending = false;
     wxStaticText* m_current = nullptr;  // "Current 123° 1.4 kn · 0 h 42 min"
     wxButton* m_use_current = nullptr;
     wxStaticText* m_gps_check = nullptr;

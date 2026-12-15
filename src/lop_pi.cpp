@@ -184,8 +184,8 @@ bool lop_pi::DeInit() {
 int lop_pi::GetAPIVersionMajor() { return 1; }
 int lop_pi::GetAPIVersionMinor() { return 18; }
 int lop_pi::GetPlugInVersionMajor() { return 0; }
-int lop_pi::GetPlugInVersionMinor() { return 3; }
-int lop_pi::GetPlugInVersionPatch() { return 5; }
+int lop_pi::GetPlugInVersionMinor() { return 4; }
+int lop_pi::GetPlugInVersionPatch() { return 1; }
 int lop_pi::GetPlugInVersionPost() { return 0; }
 const char* lop_pi::GetPlugInVersionPre() { return ""; }
 const char* lop_pi::GetPlugInVersionBuild() { return ""; }
@@ -495,8 +495,14 @@ bool lop_pi::DrawLops(wxDC* dc, PlugIn_ViewPort* viewport, int canvas_index) {
         }
     }
     if (m_fix.status == lop::FixStatus::Ok) {
+        if (m_fix.has_triangle) {
+            overlay.has_triangle = true;
+            for (int i = 0; i < 3; ++i) {
+                overlay.triangle[i] = to_px(m_fix.triangle_vertices[i]);
+            }
+        }
         overlay.has_fix = true;
-        overlay.fix = to_px(m_fix.at);
+        overlay.fix = to_px(EffectiveFixAt());
     }
     double scale = 1.0;
     if (wxWindow* canvas = canvas_index >= 0 ? GetCanvasByIndex(canvas_index) : nullptr) {
@@ -553,6 +559,10 @@ void lop_pi::OnStartFromGps() {
 void lop_pi::OnSetHereArmed(bool armed) {
     m_set_here_armed = armed;
     m_set_here_pressed = false;
+    if (armed) {
+        m_danger_armed = false;
+        m_danger_pressed = false;
+    }
     OnStateChanged();
 }
 
@@ -593,6 +603,7 @@ void lop_pi::OnDrift(double knots) {
 // "Set here": the next tap or click on the chart is the DR start point. The
 // press and the release are both taken, so the chart does not pan.
 bool lop_pi::MouseEventHook(wxMouseEvent& event) {
+    if (m_danger_armed) return DangerTap(event);
     if (m_lop_armed) return LopTap(event);
     if (!m_set_here_armed) {
         return false;
@@ -667,10 +678,65 @@ bool lop_pi::LopTap(wxMouseEvent& event) {
         m_lop_focus_row = static_cast<int>(m_lops.size()) - 1;
         ++m_lop_focus_serial;  // the panel puts the cursor in the value field
     }
+    ResetDanger();
     UpdateFix();
     RefreshCanvases();
     OnStateChanged();
     return true;
+}
+
+bool lop_pi::DangerTap(wxMouseEvent& event) {
+    if (m_set_here_armed || m_lop_armed || m_fix.status != lop::FixStatus::Ok || !m_fix.has_triangle) {
+        m_danger_armed = false;
+        m_danger_pressed = false;
+        OnStateChanged();
+        return MouseEventHook(event);
+    }
+    if (event.LeftDown() || event.LeftDClick()) {
+        m_danger_pressed = true;
+        return true;
+    }
+    if (!event.LeftUp() || !m_danger_pressed) {
+        return event.Dragging();
+    }
+    m_danger_pressed = false;
+    auto found = m_viewports.find(std::max(0, GetCanvasIndexUnderMouse()));
+    if (found == m_viewports.end()) {
+        found = m_viewports.begin();
+    }
+    if (found == m_viewports.end()) {
+        return true;
+    }
+    lop::LatLon danger;
+    GetCanvasLLPix(&found->second, wxPoint(event.GetX(), event.GetY()), &danger.lat, &danger.lon);
+    m_danger_vertex = lop::NearestTriangleVertex(m_fix, danger);
+    m_danger_armed = false;
+    RefreshCanvases();
+    OnStateChanged();
+    return true;
+}
+
+void lop_pi::OnDangerToggle() {
+    if (m_fix.status != lop::FixStatus::Ok || !m_fix.has_triangle) {
+        ResetDanger();
+        OnStateChanged();
+        return;
+    }
+    if (m_danger_armed) {
+        m_danger_armed = false;
+        m_danger_pressed = false;
+    } else if (m_danger_vertex >= 0) {
+        m_danger_vertex = -1;
+    } else {
+        m_danger_armed = true;
+        m_danger_pressed = false;
+        m_lop_armed = false;
+        m_lop_pressed = false;
+        m_set_here_armed = false;
+        m_set_here_pressed = false;
+    }
+    RefreshCanvases();
+    OnStateChanged();
 }
 
 double lop_pi::UiScale() const {
@@ -709,16 +775,48 @@ lop::LatLon lop_pi::FixReference() const {
     return m_lops.empty() ? lop::LatLon{} : m_lops.back().object;
 }
 
-void lop_pi::UpdateFix() { m_fix = lop::FixFromLops(m_lops, FixReference()); }
+lop::GroundVector lop_pi::FixGroundVector() const {
+    const double now = NowSeconds();
+    const lop::GroundVector dr = lop::GroundTrack(CurrentMotion(now));
+    if (std::isfinite(dr.sog_kn) && std::isfinite(dr.cog_deg) && dr.sog_kn > 0) {
+        return dr;
+    }
+    if (!m_override && GpsFresh(now) && m_gps_motion_valid && std::isfinite(m_gps_sog) &&
+        std::isfinite(m_gps_cog) && m_gps_sog > 0) {
+        return {m_gps_cog, m_gps_sog};
+    }
+    return {};
+}
+
+lop::LatLon lop_pi::EffectiveFixAt() const {
+    if (m_fix.status == lop::FixStatus::Ok && m_fix.has_triangle && m_danger_vertex >= 0 && m_danger_vertex < 3) {
+        return m_fix.triangle_vertices[m_danger_vertex];
+    }
+    return m_fix.at;
+}
+
+void lop_pi::ResetDanger() {
+    m_danger_vertex = -1;
+    m_danger_armed = false;
+    m_danger_pressed = false;
+}
+
+void lop_pi::UpdateFix() {
+    m_fix = lop::FixFromLops(m_lops, FixReference(), FixGroundVector());
+    if (m_fix.status != lop::FixStatus::Ok || !m_fix.has_triangle) {
+        ResetDanger();
+    }
+}
 
 void lop_pi::ClearLops() {
-    if (m_lops.empty() && !m_lop_armed) {
+    if (m_lops.empty() && !m_lop_armed && !m_danger_armed && m_danger_vertex < 0) {
         return;
     }
     m_lops.clear();
     m_lop_armed = false;
     m_lop_pressed = false;
     m_lops_used = false;
+    ResetDanger();
     ++m_lop_serial;
     UpdateFix();
     RefreshCanvases();
@@ -765,6 +863,7 @@ void lop_pi::OnLopAdd(int type) {
         m_lop_focus_row = static_cast<int>(m_lops.size()) - 1;
         ++m_lop_focus_serial;
     }
+    ResetDanger();
     UpdateFix();
     RefreshCanvases();
     OnStateChanged();
@@ -776,6 +875,7 @@ void lop_pi::OnLopValue(int index, double value) {
     }
     m_lops[index].has_value = true;
     m_lops[index].value = value;
+    ResetDanger();
     UpdateFix();
     RefreshCanvases();
     OnStateChanged();
@@ -786,6 +886,7 @@ void lop_pi::OnLopTime(int index, double time_s) {
         return;
     }
     m_lops[index].time_s = time_s;
+    ResetDanger();
     UpdateFix();
     OnStateChanged();
 }
@@ -800,6 +901,7 @@ void lop_pi::OnLopRemove(int index) {
     }
     m_lops.erase(m_lops.begin() + index);
     ++m_lop_serial;
+    ResetDanger();
     UpdateFix();
     RefreshCanvases();
     OnStateChanged();
@@ -811,11 +913,14 @@ void lop_pi::OnLopRemove(int index) {
 void lop_pi::OnFix() {
     m_lop_armed = false;
     m_lop_pressed = false;
+    m_danger_armed = false;
+    m_danger_pressed = false;
     UpdateFix();
     if (m_fix.status != lop::FixStatus::Ok) {
         OnStateChanged();
         return;
     }
+    const lop::LatLon fix_at = EffectiveFixAt();
     if (IsNewFix()) {
         CaptureCurrent();  // before StartAtFix moves DR to the fix
         CaptureGpsCheck();
@@ -823,7 +928,7 @@ void lop_pi::OnFix() {
     RecordFixMark();
     m_lops_used = true;
     if (m_override) {
-        StartAtFix(m_fix.at, m_fix.time_s);
+        StartAtFix(fix_at, m_fix.time_s);
     }
     m_current_start_serial = m_start_serial;
     OnStateChanged();
@@ -853,8 +958,9 @@ void lop_pi::OnCurrentUsed() {
 
 bool lop_pi::IsNewFix() const {
     // Same test as RecordFixMark: a second tap on the same fix is not new.
-    return !(m_fix_recorded && m_recorded_fix.time_s == m_fix.time_s && m_recorded_fix.at.lat == m_fix.at.lat &&
-             m_recorded_fix.at.lon == m_fix.at.lon);
+    const lop::LatLon at = EffectiveFixAt();
+    return !(m_fix_recorded && m_recorded_fix.time_s == m_fix.time_s && m_recorded_fix.at.lat == at.lat &&
+             m_recorded_fix.at.lon == at.lon);
 }
 
 void lop_pi::CaptureCurrent() {
@@ -925,21 +1031,23 @@ void lop_pi::CaptureGpsCheck() {
 }
 
 void lop_pi::RecordFixMark() {
-    if (m_fix_recorded && m_recorded_fix.time_s == m_fix.time_s && m_recorded_fix.at.lat == m_fix.at.lat &&
-        m_recorded_fix.at.lon == m_fix.at.lon) {
+    const lop::LatLon at = EffectiveFixAt();
+    if (m_fix_recorded && m_recorded_fix.time_s == m_fix.time_s && m_recorded_fix.at.lat == at.lat &&
+        m_recorded_fix.at.lon == at.lon) {
         return;  // same fix: a second tap adds no second mark
     }
     m_fix_recorded = true;
     m_recorded_fix = m_fix;
+    m_recorded_fix.at = at;
     // Label HHMM (owner: the time shows on the mark), local PC time as on
     // the LOP rows.
     const wxString name = wxDateTime(static_cast<time_t>(m_fix.time_s)).Format("%H%M");
     // OpenCPN's own "circle" mark (owner, 2026-12-08: "the mark used for the
     // position fix, should be the \"circle\" it is already available in
     // original OpenCPN").
-    PlugIn_Waypoint_Ex waypoint(m_fix.at.lat, m_fix.at.lon, wxString("circle"), name, GetNewGUID(), 1e9, true);
+    PlugIn_Waypoint_Ex waypoint(at.lat, at.lon, wxString("circle"), name, GetNewGUID(), 1e9, true);
     wxString description = _("Manual fix (LOP):");
-    for (const int index : {m_fix.first, m_fix.second}) {
+    for (const int index : {m_fix.first, m_fix.second, m_fix.third}) {
         if (index >= 0 && static_cast<size_t>(index) < m_lops.size()) {
             description += " " + LopSummary(m_lops[index]);
         }
@@ -1045,7 +1153,9 @@ LopPanelState lop_pi::PanelState() const {
         row.time = wxDateTime(static_cast<time_t>(line.time_s)).Format("%H:%M");
         state.lops.push_back(row);
     }
-    if (m_lop_armed && !m_lops.empty()) {
+    if (m_danger_armed && m_fix.status == lop::FixStatus::Ok && m_fix.has_triangle) {
+        state.lop_line = _("Tap the danger on the chart");
+    } else if (m_lop_armed && !m_lops.empty()) {
         const lop::Lop& last = m_lops.back();
         if (last.type != lop::LopType::Transit) {
             state.lop_line = last.has_object ? _("Tap the chart for another object, or type the value")
@@ -1060,10 +1170,13 @@ LopPanelState lop_pi::PanelState() const {
     } else if (!m_lops.empty()) {
         switch (m_fix.status) {
             case lop::FixStatus::Ok: {
-                const wxString at = wxString::FromUTF8(lop::FormatLatitude(m_fix.at.lat).c_str()) + "  " +
-                                    wxString::FromUTF8(lop::FormatLongitude(m_fix.at.lon).c_str());
-                state.lop_line = wxString::Format(_("Fix %s at %s"), at,
-                                                  wxDateTime(static_cast<time_t>(m_fix.time_s)).Format("%H:%M"));
+                const lop::LatLon fix_at = EffectiveFixAt();
+                const wxString at = wxString::FromUTF8(lop::FormatLatitude(fix_at.lat).c_str()) + "  " +
+                                    wxString::FromUTF8(lop::FormatLongitude(fix_at.lon).c_str());
+                const wxString time = wxDateTime(static_cast<time_t>(m_fix.time_s)).Format("%H:%M");
+                state.lop_line = (m_fix.has_triangle && m_danger_vertex >= 0)
+                                     ? wxString::Format(_("Fix %s at %s (near danger)"), at, time)
+                                     : wxString::Format(_("Fix %s at %s"), at, time);
                 break;
             }
             case lop::FixStatus::Parallel:
@@ -1079,6 +1192,29 @@ LopPanelState lop_pi::PanelState() const {
         }
     }
     state.fix_allowed = m_fix.status == lop::FixStatus::Ok;
+    if (m_fix.status == lop::FixStatus::Ok) {
+        state.danger_visible = m_fix.has_triangle;
+        state.danger_armed = m_fix.has_triangle && m_danger_armed;
+        state.danger_snapped = m_fix.has_triangle && m_danger_vertex >= 0;
+        const wxString em_dash = wxString::FromUTF8("\xE2\x80\x94");
+        const wxString dot = wxString::FromUTF8("\xC2\xB7");
+        const wxString deg = wxString::FromUTF8("\xC2\xB0");
+        if (m_fix.large_triangle) {
+            state.lop_note = wxString::Format(_("Large triangle %s re-fix (%s NM)"), em_dash,
+                                              wxString::FromCDouble(m_fix.triangle_size_nm, 2));
+        } else if (m_fix.has_triangle) {
+            state.lop_note = wxString::Format(_("Triangle %s NM"), wxString::FromCDouble(m_fix.triangle_size_nm, 2));
+        }
+        if (m_fix.poor_cut) {
+            if (state.lop_note.empty()) {
+                state.lop_note = wxString::Format(_("Poor cut (%d%s) %s re-fix"),
+                                                  std::max(0, static_cast<int>(std::lround(m_fix.min_cut_deg))), deg,
+                                                  em_dash);
+            } else {
+                state.lop_note += " " + dot + " " + _("poor cut");
+            }
+        }
+    }
     // GPS check: hidden when the GPS is lost or Override is on.
     if (m_gps_check_known && !m_override && GpsFresh(now)) {
         const double course = std::fmod(std::round(m_gps_check.course_deg), 360.0);

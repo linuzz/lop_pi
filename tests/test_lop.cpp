@@ -173,6 +173,165 @@ void Clock() {
     CHECK(!lop::ParseClock("", m));
 }
 
+void ThreeBearings() {
+    // Method 8, three bearings (Miguens Vol. I PDF pp. 127-128, 142): exact
+    // crossing has no triangle of uncertainty.
+    const lop::LatLon a = From(kShip, 10, 5);
+    const lop::LatLon b = From(kShip, 80, 6);
+    const lop::LatLon c = From(kShip, 145, 4);
+    const lop::Fix exact = lop::FixFromLops({Bearing(a, 10), Bearing(b, 80), Bearing(c, 145)}, kShip);
+    CHECK(exact.status == lop::FixStatus::Ok);
+    CHECK_NEAR(Miles(exact.at, kShip), 0, kTol);
+    CHECK(exact.first == 0 && exact.second == 1 && exact.third == 2);
+    CHECK(!exact.has_triangle);
+    CHECK(!exact.large_triangle);
+    CHECK(!exact.poor_cut);
+    CHECK(lop::NearestTriangleVertex(exact, kShip) == -1);
+
+    // Small triangle of uncertainty (<= 0.5 NM): centroid returned, no large warning.
+    const lop::Fix small = lop::FixFromLops({Bearing(a, 10), Bearing(b, 80), Bearing(c, 148)}, kShip);
+    CHECK(small.status == lop::FixStatus::Ok);
+    CHECK(small.has_triangle);
+    CHECK(!small.large_triangle);
+    CHECK(small.triangle_size_nm > 0.05 && small.triangle_size_nm <= lop::kLargeTriangleNm);
+    for (int i = 0; i < 3; ++i) {
+        const lop::LatLon danger = From(small.triangle_vertices[i], 45, 0.01);
+        CHECK(lop::NearestTriangleVertex(small, danger) == i);
+    }
+
+    // Large triangle (> 0.5 NM) triggers large_triangle flag.
+    const lop::Fix large = lop::FixFromLops({Bearing(a, 10), Bearing(b, 80), Bearing(c, 154)}, kShip);
+    CHECK(large.status == lop::FixStatus::Ok);
+    CHECK(large.has_triangle);
+    CHECK(large.large_triangle);
+    CHECK(large.triangle_size_nm > lop::kLargeTriangleNm);
+
+    // Mixed 3 LOPs: B+B+R and T+B+B.
+    ExpectFix({Bearing(a, 10), Bearing(b, 80), Range(c, 4)}, kShip, kShip);
+    ExpectFix({Transit(From(kShip, 300, 2), From(kShip, 300, 3)), Bearing(a, 10), Bearing(b, 80)}, kShip, kShip);
+
+    // More than 3 ready LOPs uses the last 3 ready ones.
+    const lop::LatLon d = From(kShip, 210, 5);
+    const lop::LatLon e = From(kShip, 280, 6);
+    const lop::Fix five = lop::FixFromLops(
+        {Bearing(d, 210), Bearing(e, 280), Bearing(a, 10), Bearing(b, 80), Bearing(c, 145)}, kShip);
+    CHECK(five.status == lop::FixStatus::Ok);
+    CHECK(five.first == 2 && five.second == 3 && five.third == 4);
+
+    // Unfinished 3rd LOP is skipped; 2 ready LOPs still fix.
+    lop::Lop empty;
+    const lop::Fix two_ready = lop::FixFromLops({Bearing(a, 10), Bearing(b, 80), empty}, kShip);
+    CHECK(two_ready.status == lop::FixStatus::Ok);
+    CHECK(two_ready.third == -1);
+
+    // Parallel 3rd bearing fails with Parallel.
+    const lop::Fix par = lop::FixFromLops({Bearing(a, 10), Bearing(b, 80), Bearing(From(kShip, 190, 4), 10)}, kShip);
+    CHECK(par.status == lop::FixStatus::Parallel);
+
+    // Poor cut (< 30 deg or > 150 deg) sets poor_cut on 2-LOP and 3-LOP fixes.
+    const lop::Fix sharp2 = lop::FixFromLops({Bearing(a, 10), Bearing(From(kShip, 30, 5), 30)}, kShip);
+    CHECK(sharp2.status == lop::FixStatus::Ok && sharp2.poor_cut && sharp2.min_cut_deg < lop::kPoorCutDeg);
+    const lop::Fix obtuse2 = lop::FixFromLops({Bearing(a, 10), Bearing(From(kShip, 175, 5), 175)}, kShip);
+    CHECK(obtuse2.status == lop::FixStatus::Ok && obtuse2.poor_cut && obtuse2.min_cut_deg < lop::kPoorCutDeg);
+    const lop::Fix sharp3 =
+        lop::FixFromLops({Bearing(a, 10), Bearing(From(kShip, 30, 5), 30), Bearing(c, 145)}, kShip);
+    CHECK(sharp3.status == lop::FixStatus::Ok && sharp3.poor_cut && sharp3.min_cut_deg < lop::kPoorCutDeg);
+
+    // NearestTriangleVertex at antimeridian and 70 N.
+    for (const lop::LatLon& s : {lop::LatLon{-17.5, 179.98}, lop::LatLon{70.0, 20.0}}) {
+        const lop::Fix f = lop::FixFromLops(
+            {Bearing(From(s, 10, 5), 10), Bearing(From(s, 80, 6), 80), Bearing(From(s, 145, 4), 148)}, s);
+        CHECK(f.status == lop::FixStatus::Ok && f.has_triangle);
+        for (int i = 0; i < 3; ++i) {
+            CHECK(lop::NearestTriangleVertex(f, f.triangle_vertices[i]) == i);
+        }
+    }
+}
+
+void ThreeRanges() {
+    // Method 9, two or three ranges (Miguens Vol. I PDF pp. 124, 127-128).
+    const lop::LatLon a = From(kShip, 0, 4);
+    const lop::LatLon b = From(kShip, 90, 4);
+    const lop::LatLon c = From(kShip, 225, 5);
+    const lop::LatLon false_cross = From(kShip, 45, 4.0 * std::sqrt(2.0));
+
+    // With 2 ranges and EP right on the false crossing, EP picks false_cross.
+    ExpectFix({Range(a, 4), Range(b, 4)}, false_cross, false_cross);
+    // Adding the 3rd range resolves ambiguity even when EP sits on false_cross.
+    ExpectFix({Range(a, 4), Range(b, 4), Range(c, 5)}, false_cross, kShip);
+
+    // Slightly perturbed 3rd range produces a small triangle near kShip.
+    const lop::Fix tri = lop::FixFromLops({Range(a, 4), Range(b, 4), Range(c, 5.15)}, false_cross);
+    CHECK(tri.status == lop::FixStatus::Ok && tri.has_triangle);
+    CHECK(Miles(tri.at, kShip) < 0.3);
+
+    // Collinear 3-range centres produce two symmetric zero-diameter crossings; EP breaks the tie.
+    const lop::LatLon base = From(kShip, 0, 3.0);
+    const lop::LatLon mirror = From(base, 0, 3.0);
+    const std::vector<lop::Lop> collinear = {
+        Range(base, 3.0), Range(From(base, 90, 4.0), 5.0), Range(From(base, 270, 4.0), 5.0)};
+    ExpectFix(collinear, From(kShip, 180, 0.5), kShip);
+    ExpectFix(collinear, From(mirror, 0, 0.5), mirror);
+
+    // Non-crossing 3rd range yields NoCrossing.
+    const lop::Fix no_cross = lop::FixFromLops({Range(a, 4), Range(b, 4), Range(c, 0.5)}, kShip);
+    CHECK(no_cross.status == lop::FixStatus::NoCrossing);
+
+    // Antimeridian and 70 N.
+    for (const lop::LatLon& s : {lop::LatLon{-17.5, 179.98}, lop::LatLon{70.0, 20.0}}) {
+        ExpectFix({Range(From(s, 0, 4), 4), Range(From(s, 90, 4), 4), Range(From(s, 225, 5), 5)}, s, s);
+    }
+}
+
+void FastestLopFixTime() {
+    // Miguens Vol. I PDF pp. 143-144 (printed pp. 141-142): fix time is the
+    // fastest-changing LOP when moving.
+    const lop::GroundVector north{0.0, 10.0};
+    const lop::LatLon beam = From(kShip, 90, 5);
+    const lop::LatLon bow = From(kShip, 10, 5);
+
+    // Beam bearing (fastest) at t=1000 beats bow bearing at t=1060.
+    const lop::Fix bb = lop::FixFromLops({Bearing(beam, 90, 1000), Bearing(bow, 10, 1060)}, kShip, north);
+    CHECK(bb.status == lop::FixStatus::Ok);
+    CHECK_NEAR(bb.time_s, 1000, 1e-9);
+
+    // Beam transit at t=1000 beats near-bow transit at t=1060.
+    const lop::Fix tt = lop::FixFromLops(
+        {Transit(From(kShip, 90, 2), From(kShip, 90, 3), 1000),
+         Transit(From(kShip, 5, 2), From(kShip, 5, 3), 1060)},
+        kShip, north);
+    CHECK(tt.status == lop::FixStatus::Ok);
+    CHECK_NEAR(tt.time_s, 1000, 1e-9);
+
+    // Bow range at t=1000 beats near-beam range at t=1060.
+    const lop::Fix rr = lop::FixFromLops(
+        {Range(From(kShip, 0, 4), 4, 1000), Range(From(kShip, 80, 4), 4, 1060)}, kShip, north);
+    CHECK(rr.status == lop::FixStatus::Ok);
+    CHECK_NEAR(rr.time_s, 1000, 1e-9);
+
+    // Mixed bearing + range at 030 deg: range rate 10*cos(30) > bearing rate 10*sin(30).
+    const lop::LatLon obj30 = From(kShip, 30, 4);
+    const lop::Fix br = lop::FixFromLops({Bearing(obj30, 30, 1000), Range(obj30, 4, 1060)}, kShip, north);
+    CHECK(br.status == lop::FixStatus::Ok);
+    CHECK_NEAR(br.time_s, 1060, 1e-9);
+
+    // 3-LOP simultaneous fix picks fastest of all three.
+    const lop::Fix tri = lop::FixFromLops(
+        {Bearing(bow, 10, 1000), Bearing(From(kShip, 85, 6), 85, 1030), Bearing(From(kShip, 170, 4), 170, 1060)},
+        kShip, north);
+    CHECK(tri.status == lop::FixStatus::Ok);
+    CHECK_NEAR(tri.time_s, 1030, 1e-9);
+
+    // Stationary ship (SOG == 0) falls back to latest time.
+    const lop::Fix still = lop::FixFromLops({Bearing(beam, 90, 1000), Bearing(bow, 10, 1060)}, kShip, {0.0, 0.0});
+    CHECK_NEAR(still.time_s, 1060, 1e-9);
+
+    // Tied rates (045 and 315 on COG 000) fall back to latest time.
+    const lop::Fix tied = lop::FixFromLops(
+        {Bearing(From(kShip, 45, 5), 45, 1000), Bearing(From(kShip, 315, 5), 315, 1060)}, kShip, north);
+    CHECK_NEAR(tied.time_s, 1060, 1e-9);
+}
+
 }  // namespace
 
 void RunLopTests() {
@@ -182,4 +341,7 @@ void RunLopTests() {
     HandWorked();
     EdgeCases();
     FarPlaces();
+    ThreeBearings();
+    ThreeRanges();
+    FastestLopFixTime();
 }

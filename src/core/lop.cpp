@@ -182,6 +182,90 @@ void Refine(const Plane& plane, const Curve& ca, const Curve& cb, const Lop& la,
     }
 }
 
+void PairCrossings(const Plane& plane, const Curve& ca, const Curve& cb, const Lop& la, const Lop& lb,
+                   std::vector<Vec>& out, bool& parallel) {
+    std::vector<Vec> raw;
+    if (!ca.circle && !cb.circle) {
+        if (!LineLine(ca, cb, raw)) {
+            parallel = true;
+            return;
+        }
+    } else if (ca.circle && cb.circle) {
+        CircleCircle(ca, cb, raw);
+    } else {
+        LineCircle(ca.circle ? cb : ca, ca.circle ? ca : cb, raw);
+    }
+    for (Vec q : raw) {
+        if (!OnShipSide(ca, q) || !OnShipSide(cb, q)) {
+            continue;
+        }
+        Refine(plane, ca, cb, la, lb, q);
+        if (!OnShipSide(ca, q) || !OnShipSide(cb, q)) {
+            continue;
+        }
+        out.push_back(q);
+    }
+}
+
+Vec TangentAt(const Curve& c, Vec q) {
+    if (!c.circle) {
+        return c.d;
+    }
+    const Vec r = q - c.p;
+    const double len = Length(r);
+    if (len < 1e-12) {
+        return {1.0, 0.0};
+    }
+    return {-r.y / len, r.x / len};
+}
+
+double CutAngleDeg(const Curve& a, const Curve& b, Vec q) {
+    const double s = std::min(1.0, std::fabs(Cross(TangentAt(a, q), TangentAt(b, q))));
+    return std::asin(s) / kDeg;
+}
+
+// Rate of LOP shift perpendicular to the LOP (Miguens Vol. I PDF pp. 143-144,
+// printed pp. 141-142, Figs. 4.39a-b): |v . n_hat| = V |sin(B - C)| for
+// bearings/transits (fastest abeam), V |cos(B - C)| for ranges (fastest near
+// bow/stern).
+double LopRateKn(const Lop& lop, LatLon fix_at, GroundVector ground) {
+    if (!std::isfinite(ground.sog_kn) || !std::isfinite(ground.cog_deg) || ground.sog_kn <= 1e-6) {
+        return 0.0;
+    }
+    double bearing_deg = lop.value;
+    if (lop.type == LopType::Transit) {
+        bearing_deg = RhumbInverse(lop.object, lop.object2).course_deg;
+    } else if (lop.type == LopType::Range) {
+        bearing_deg = RhumbInverse(fix_at, lop.object).course_deg;
+    }
+    const double diff = (bearing_deg - ground.cog_deg) * kDeg;
+    return lop.type == LopType::Range ? ground.sog_kn * std::fabs(std::cos(diff))
+                                      : ground.sog_kn * std::fabs(std::sin(diff));
+}
+
+double ChooseFixTime(const std::vector<const Lop*>& used, LatLon fix_at, GroundVector ground) {
+    double latest = used.front()->time_s;
+    for (const Lop* l : used) {
+        latest = std::max(latest, l->time_s);
+    }
+    if (!std::isfinite(ground.sog_kn) || !std::isfinite(ground.cog_deg) || ground.sog_kn <= 1e-6) {
+        return latest;
+    }
+    double max_rate = 0.0;
+    for (const Lop* l : used) {
+        max_rate = std::max(max_rate, LopRateKn(*l, fix_at, ground));
+    }
+    double best_time = latest;
+    bool any = false;
+    for (const Lop* l : used) {
+        if (LopRateKn(*l, fix_at, ground) >= max_rate - 1e-6) {
+            best_time = any ? std::max(best_time, l->time_s) : l->time_s;
+            any = true;
+        }
+    }
+    return best_time;
+}
+
 }  // namespace
 
 bool ValidBearing(double degrees) { return std::isfinite(degrees) && degrees >= 0 && degrees < 360; }
@@ -206,59 +290,137 @@ LopStatus CheckLop(const Lop& lop) {
     return ok ? LopStatus::Ready : LopStatus::BadValue;
 }
 
-Fix FixFromLops(const std::vector<Lop>& lops, LatLon nearest_to) {
+Fix FixFromLops(const std::vector<Lop>& lops, LatLon nearest_to, GroundVector ground) {
     Fix fix;
-    const Lop* last[2] = {nullptr, nullptr};
-    for (auto it = lops.rbegin(); it != lops.rend() && last[0] == nullptr; ++it) {
-        if (CheckLop(*it) != LopStatus::Ready) {
-            continue;
-        }
-        if (last[1] == nullptr) {
-            last[1] = &*it;
-        } else {
-            last[0] = &*it;
+    std::vector<const Lop*> ready;
+    ready.reserve(3);
+    for (auto it = lops.rbegin(); it != lops.rend() && ready.size() < 3; ++it) {
+        if (CheckLop(*it) == LopStatus::Ready) {
+            ready.push_back(&*it);
         }
     }
-    if (last[0] == nullptr) {
+    if (ready.size() < 2) {
         return fix;
     }
-    const Plane plane(last[0]->object);
-    const Curve a = ToCurve(plane, *last[0]);
-    const Curve b = ToCurve(plane, *last[1]);
-    std::vector<Vec> points;
-    if (!a.circle && !b.circle) {
-        if (!LineLine(a, b, points)) {
+    std::reverse(ready.begin(), ready.end());
+    const Plane plane(ready[0]->object);
+    if (ready.size() == 2) {
+        const Curve a = ToCurve(plane, *ready[0]);
+        const Curve b = ToCurve(plane, *ready[1]);
+        std::vector<Vec> points;
+        bool parallel = false;
+        PairCrossings(plane, a, b, *ready[0], *ready[1], points, parallel);
+        if (parallel) {
             fix.status = FixStatus::Parallel;
             return fix;
         }
-    } else if (a.circle && b.circle) {
-        CircleCircle(a, b, points);
-    } else {
-        LineCircle(a.circle ? b : a, a.circle ? a : b, points);
-    }
-    const Vec target = plane.To(nearest_to);
-    bool found = false;
-    Vec best;
-    for (const Vec& q : points) {
-        if (!OnShipSide(a, q) || !OnShipSide(b, q)) {
-            continue;
+        if (points.empty()) {
+            fix.status = FixStatus::NoCrossing;
+            return fix;
         }
-        if (!found || Length(q - target) < Length(best - target)) {
-            best = q;
-            found = true;
+        Vec best = points[0];
+        double best_dist = RhumbInverse(plane.From(best), nearest_to).distance_nm;
+        for (size_t i = 1; i < points.size(); ++i) {
+            const double d = RhumbInverse(plane.From(points[i]), nearest_to).distance_nm;
+            if (d < best_dist) {
+                best_dist = d;
+                best = points[i];
+            }
         }
-    }
-    if (!found) {
-        fix.status = FixStatus::NoCrossing;
+        fix.status = FixStatus::Ok;
+        fix.at = plane.From(best);
+        fix.first = static_cast<int>(ready[0] - lops.data());
+        fix.second = static_cast<int>(ready[1] - lops.data());
+        fix.third = -1;
+        fix.min_cut_deg = CutAngleDeg(a, b, best);
+        fix.poor_cut = fix.min_cut_deg < kPoorCutDeg;
+        fix.time_s = ChooseFixTime(ready, fix.at, ground);
         return fix;
     }
-    Refine(plane, a, b, *last[0], *last[1], best);
+    const Curve curves[3] = {ToCurve(plane, *ready[0]), ToCurve(plane, *ready[1]), ToCurve(plane, *ready[2])};
+    std::vector<Vec> p01;
+    std::vector<Vec> p12;
+    std::vector<Vec> p02;
+    bool any_parallel = false;
+    PairCrossings(plane, curves[0], curves[1], *ready[0], *ready[1], p01, any_parallel);
+    PairCrossings(plane, curves[1], curves[2], *ready[1], *ready[2], p12, any_parallel);
+    PairCrossings(plane, curves[0], curves[2], *ready[0], *ready[2], p02, any_parallel);
+    if (p01.empty() || p12.empty() || p02.empty()) {
+        fix.status = any_parallel ? FixStatus::Parallel : FixStatus::NoCrossing;
+        return fix;
+    }
+    struct Triple {
+        Vec q01;
+        Vec q12;
+        Vec q02;
+        LatLon v0;
+        LatLon v1;
+        LatLon v2;
+        LatLon centroid;
+        double diameter = 0;
+        double ref_dist = 0;
+    };
+    std::vector<Triple> triples;
+    triples.reserve(p01.size() * p12.size() * p02.size());
+    double min_diameter = 1e300;
+    for (const Vec& q01 : p01) {
+        const LatLon v0 = plane.From(q01);
+        for (const Vec& q12 : p12) {
+            const LatLon v1 = plane.From(q12);
+            const double d01 = RhumbInverse(v0, v1).distance_nm;
+            for (const Vec& q02 : p02) {
+                const LatLon v2 = plane.From(q02);
+                const double d12 = RhumbInverse(v1, v2).distance_nm;
+                const double d20 = RhumbInverse(v2, v0).distance_nm;
+                const double diameter = std::max({d01, d12, d20});
+                const LatLon centroid = plane.From((q01 + q12 + q02) * (1.0 / 3.0));
+                const double ref_dist = RhumbInverse(centroid, nearest_to).distance_nm;
+                min_diameter = std::min(min_diameter, diameter);
+                triples.push_back({q01, q12, q02, v0, v1, v2, centroid, diameter, ref_dist});
+            }
+        }
+    }
+    const Triple* best = nullptr;
+    for (const Triple& t : triples) {
+        if (t.diameter > min_diameter + kTouchNm) {
+            continue;
+        }
+        if (!best || t.ref_dist < best->ref_dist - 1e-9 ||
+            (std::fabs(t.ref_dist - best->ref_dist) <= 1e-9 && t.diameter < best->diameter)) {
+            best = &t;
+        }
+    }
     fix.status = FixStatus::Ok;
-    fix.at = plane.From(best);
-    fix.time_s = std::max(last[0]->time_s, last[1]->time_s);
-    fix.first = static_cast<int>(last[0] - lops.data());
-    fix.second = static_cast<int>(last[1] - lops.data());
+    fix.at = best->centroid;
+    fix.first = static_cast<int>(ready[0] - lops.data());
+    fix.second = static_cast<int>(ready[1] - lops.data());
+    fix.third = static_cast<int>(ready[2] - lops.data());
+    fix.triangle_vertices = {best->v0, best->v1, best->v2};
+    fix.triangle_size_nm = best->diameter;
+    fix.has_triangle = best->diameter > kTouchNm;
+    fix.large_triangle = fix.has_triangle && best->diameter > kLargeTriangleNm;
+    fix.min_cut_deg = std::min({CutAngleDeg(curves[0], curves[1], best->q01),
+                                CutAngleDeg(curves[1], curves[2], best->q12),
+                                CutAngleDeg(curves[0], curves[2], best->q02)});
+    fix.poor_cut = fix.min_cut_deg < kPoorCutDeg;
+    fix.time_s = ChooseFixTime(ready, fix.at, ground);
     return fix;
+}
+
+int NearestTriangleVertex(const Fix& fix, LatLon danger) {
+    if (!fix.has_triangle) {
+        return -1;
+    }
+    int best = 0;
+    double best_dist = RhumbInverse(fix.triangle_vertices[0], danger).distance_nm;
+    for (int i = 1; i < 3; ++i) {
+        const double d = RhumbInverse(fix.triangle_vertices[i], danger).distance_nm;
+        if (d < best_dist) {
+            best_dist = d;
+            best = i;
+        }
+    }
+    return best;
 }
 
 std::vector<LatLon> LopTrace(const Lop& lop, double length_nm) {

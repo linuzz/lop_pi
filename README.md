@@ -85,17 +85,31 @@ The **B**, **R**, **T** and **Fix** tiles sit under **Start from GPS** and
   range in NM.
 - **T** (transit): tap **T**, then the two marks seen in line.
 - Tapping the next button saves the LOP being typed. A fix appears where
-  the last two LOPs cross; of two crossings, the one nearest the DR position
-  (else the GPS) is taken. The line under the buttons says what to tap
-  next, where the fix is, or why there is none.
+  the last two or three ready LOPs cross (methods 4–9):
+  - **Two LOPs:** of two crossings (a range with a bearing or another range),
+    the one nearest the DR position (else the GPS, else the chart centre)
+    wins.
+  - **Three LOPs (bearings, ranges, or mixed):** solves pairwise crossings
+    and selects the consistent cluster with the smallest triangle diameter
+    (resolving two-range ambiguity even when EP is closer to the false
+    crossing; EP breaks ties). When the three lines form a triangle of
+    uncertainty, the default fix is its centroid, and triangles wider than
+    `0.5 NM` show a non-blocking `"Large triangle — re-fix"` warning; sharp
+    cuts under `30°` also warn.
+  - **Vertex nearest danger:** when a triangle exists, **Danger** lets you
+    tap a charted danger to snap the fix to the closest triangle vertex (tap
+    **Centre** to return to the centroid).
 - Each LOP row shows its time, `⏱ hh:mm` from the PC clock; tap it and type
   `hh:mm` to change it. **×** removes the LOP.
 - **Fix** (`⌖`): records the fix as a chart mark, OpenCPN's **circle** mark, named
-  with the fix time (`HHMM`, always shown), with its LOPs in the
-  description. The fix time is the latest LOP time: take the slowest-changing
-  LOPs first (Miguens Vol. I p. 141). With **Override GPS** checked, own ship
-  also goes to the fix and DR runs on from it; with it off, own ship stays
-  on the GPS. Marks are edited or deleted in the Route & Mark Manager.
+  with the fix time (`HHMM`, always shown), with all contributing LOPs in the
+  description. When moving (`SOG > 0` from DR or fresh GPS), the fix time
+  is the fastest-changing LOP (`V |sin(B - C)|` for bearings/transits,
+  `V |cos(B - C)|` for ranges; Miguens Vol. I pp. 143–144); otherwise, the
+  latest LOP time. With **Override GPS** checked, own ship also goes to the
+  fix (or snapped near-danger vertex) and DR runs on from it; with it off,
+  own ship stays on the GPS. Marks are edited or deleted in the Route & Mark
+  Manager.
 - **Current from the fix:** after **Fix**, a line such as
   `Current 123° 1.4 kn · 0 h 42 min` gives the current the fix reveals:
   the EP for the fix time (DR with the set and drift in force) compared with

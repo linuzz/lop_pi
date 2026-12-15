@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <string>
 #include <vector>
 
@@ -35,6 +36,12 @@ constexpr double kMinTransitNm = 0.005;
 // Lines closer than this angle give no fix (p. 126: cut as near 90 deg as
 // possible; under 1 deg the crossing is meaningless).
 constexpr double kMinCutDeg = 1.0;
+// Triangle of uncertainty above this max side gets a re-fix warning (Miguens
+// Vol. I PDF p. 128, printed p. 126; PDF p. 142, printed p. 140).
+constexpr double kLargeTriangleNm = 0.5;
+// Crossing cut sharper than 30 deg (or > 150 deg) gets a poor-cut warning
+// (Miguens Vol. I PDF p. 128, printed p. 126).
+constexpr double kPoorCutDeg = 30.0;
 
 bool ValidBearing(double degrees);  // 0 <= b < 360
 bool ValidRange(double nm);         // 0 < r <= 1000
@@ -47,22 +54,29 @@ enum class FixStatus { Ok, TooFewLops, Parallel, NoCrossing };
 struct Fix {
     FixStatus status = FixStatus::TooFewLops;
     LatLon at;
-    double time_s = 0;  // the later of the two LOP times (see FixFromLops)
-    int first = -1;     // indices in `lops` of the two LOPs used
+    double time_s = 0;  // fastest-changing LOP time (or latest if stationary/tied)
+    int first = -1;     // indices in `lops` of the LOPs used (oldest to newest)
     int second = -1;
+    int third = -1;
+    bool has_triangle = false;
+    std::array<LatLon, 3> triangle_vertices{};
+    double triangle_size_nm = 0.0;
+    bool large_triangle = false;
+    double min_cut_deg = 90.0;
+    bool poor_cut = false;
 };
 
-// Fix where the last two ready LOPs cross (methods 4-7, pp. 126-127). Its
-// time is the later LOP time: with the usual order of observation (slowest
-// changing first) that is the fastest-changing LOP, the book's rule (p. 141;
-// the rule worked out from the geometry is for cycle 004). The
-// ship is on the observer's side of a bearing's object, so a crossing beyond
-// the object is dropped. Of two crossings (a range with a bearing or a range),
-// the one nearest `nearest_to` wins: the EP, or the screen centre with no EP
-// (p. 124). Maths on a Mercator plane local to the objects, where rhumb
-// bearings are straight; range crossings are then refined on the true rhumb
-// distance to well under 0.01'.
-Fix FixFromLops(const std::vector<Lop>& lops, LatLon nearest_to);
+// Fix where the last two or three ready LOPs cross (methods 4-9, Miguens
+// Vol. I PDF pp. 124-128, 142-144; printed pp. 122-126, 140-142). With 3
+// ready LOPs, solves pairwise crossings, picks the consistent triple with the
+// smallest triangle diameter (`nearest_to` breaks ties), and returns the
+// centroid and triangle vertices. With `ground.sog_kn > 0`, fix time is the
+// LOP with largest perpendicular shift speed |v . n_hat|; otherwise the
+// latest LOP time.
+Fix FixFromLops(const std::vector<Lop>& lops, LatLon nearest_to, GroundVector ground = {});
+
+// Index (0..2) of the triangle vertex nearest `danger`, or -1 if `!fix.has_triangle`.
+int NearestTriangleVertex(const Fix& fix, LatLon danger);
 
 // Points to draw a ready LOP: a bearing from its object out to `length_nm`
 // on the ship's side, a full range circle, a transit through both marks and

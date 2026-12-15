@@ -206,20 +206,28 @@ void HideSoftKeyboard(wxWindow* text) {
 #endif
 }
 
-// A button whose label changes (Set here / Tap chart) keeps the width of
-// the longer label. wxQt 3.1.0 does not return the label in GetLabel.
-void ReserveLabelWidth(wxButton* button, const wxString& shown, const wxString& other) {
+// A button whose label changes (Set here / Tap chart, or Danger / Tap danger /
+// Centre) keeps the width of the longest label. wxQt 3.1.0 does not return the
+// label in GetLabel.
+void ReserveLabelWidth(wxButton* button, const wxString& shown, std::initializer_list<wxString> others) {
     if (!button) {
         return;
     }
     button->SetMinSize(wxSize(-1, button->GetMinSize().GetHeight()));
-    button->SetLabel(other);
-    button->InvalidateBestSize();
-    const int other_width = button->GetBestSize().GetWidth();
+    int max_width = 0;
+    for (const wxString& label : others) {
+        button->SetLabel(label);
+        button->InvalidateBestSize();
+        max_width = std::max(max_width, button->GetBestSize().GetWidth());
+    }
     button->SetLabel(shown);
     button->InvalidateBestSize();
-    const int width = std::max(other_width, button->GetBestSize().GetWidth());
+    const int width = std::max(max_width, button->GetBestSize().GetWidth());
     button->SetMinSize(wxSize(width + width / 10, button->GetMinSize().GetHeight()));
+}
+
+void ReserveLabelWidth(wxButton* button, const wxString& shown, const wxString& other) {
+    ReserveLabelWidth(button, shown, {other});
 }
 
 void EnlargeForTouch(wxWindow* root, const lop::TouchSizes& sizes) {
@@ -1223,6 +1231,28 @@ void LopPanel::UseCurrent() {
     });
 }
 
+void LopPanel::ToggleDanger() {
+    if (!m_danger_visible || m_danger_pending) {
+        return;
+    }
+    TouchNote("danger tapped");
+    m_danger_pending = true;
+    wxWeakRef<LopPanel> self(this);
+    CallAfter([self] {
+        if (!self) {
+            return;
+        }
+        self->m_danger_pending = false;
+        if (!self->m_danger_visible || !self->m_host) {
+            self->TouchNote("danger dropped");
+            return;
+        }
+        self->m_host->OnDangerToggle();
+        self->TouchNote("danger done");
+        self->RequestTouchRepaint();
+    });
+}
+
 void LopPanel::ApplyAllNumbers() {
     for (NumberField* number : {&m_hdg, &m_stw, &m_set, &m_drift}) {
         ApplyNumber(*number);
@@ -1349,6 +1379,19 @@ void LopPanel::AddLopButtons(wxWindow* parent, wxSizer* body, int gap, double ui
     body->Add(m_lop_grid, 0, wxLEFT | wxRIGHT | wxTOP | wxEXPAND, gap);
     m_lop_line = new wxStaticText(parent, wxID_ANY, "");
     body->Add(m_lop_line, 0, wxLEFT | wxRIGHT | wxEXPAND, gap);
+    auto* note_row = new wxBoxSizer(wxHORIZONTAL);
+    m_lop_note = new wxStaticText(parent, wxID_ANY, "");
+    m_lop_note->SetName("LOP note");
+    m_danger = new wxButton(parent, wxID_ANY, _("Danger"));
+    m_danger->SetName("Danger");
+    m_danger->SetToolTip(_("Danger: tap a danger on the chart to snap the fix to the nearest triangle vertex"));
+    ReserveLabelWidth(m_danger, _("Danger"), {_("Tap danger"), _("Centre")});
+    note_row->Add(m_lop_note, 1, wxALIGN_CENTER_VERTICAL | wxRIGHT, gap);
+    note_row->Add(m_danger, 0, wxALIGN_CENTER_VERTICAL);
+    m_lop_note->Hide();
+    m_danger->Hide();
+    body->Add(note_row, 0, wxLEFT | wxRIGHT | wxTOP | wxEXPAND, gap);
+    m_danger->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { ToggleDanger(); });
     // Current from the fix, and Use (0.3.0, owner authorized 2026-12-09).
     auto* current_row = new wxBoxSizer(wxHORIZONTAL);
     m_current = new wxStaticText(parent, wxID_ANY, "");
@@ -1636,8 +1679,9 @@ void LopPanel::ShowState(const LopPanelState& state) {
         if (text_changed) {
             m_raw_text[label] = value;
             label->SetLabel(value);
-            if (TouchLayout() && m_wrap > 0) {
-                label->Wrap(m_wrap);
+            const int wrap_w = WrapWidthFor(label);
+            if (TouchLayout() && wrap_w > 0) {
+                label->Wrap(wrap_w);
             }
             label->InvalidateBestSize();
         }
@@ -1738,6 +1782,21 @@ void LopPanel::ShowState(const LopPanelState& state) {
         });
     }
     text(m_lop_line, state.lop_line);
+    bool danger_toggled = false;
+    if (m_danger_visible != state.danger_visible) {
+        m_danger_visible = state.danger_visible;
+        m_danger->Show(m_danger_visible);
+        m_raw_text.erase(m_lop_note);  // re-wrap beside or without the button
+        relayout = true;
+        danger_toggled = true;
+    }
+    if (m_danger_armed != state.danger_armed || m_danger_snapped != state.danger_snapped || danger_toggled) {
+        m_danger_armed = state.danger_armed;
+        m_danger_snapped = state.danger_snapped;
+        m_danger->SetLabel(m_danger_armed ? _("Tap danger") : (m_danger_snapped ? _("Centre") : _("Danger")));
+        changed = true;
+    }
+    text(m_lop_note, state.lop_note);
     text(m_current, state.current_line);
     text(m_gps_check, state.gps_check_line);
     m_current_set = state.current_set;
@@ -1759,9 +1818,10 @@ void LopPanel::ShowState(const LopPanelState& state) {
     text(m_source, state.source_line);
     text(m_heading, state.heading_line);
     if (relayout) {
-        LayoutScrollPreservingOffset();
-        if (!TouchLayout()) {
-            Fit();
+        if (TouchLayout()) {
+            LayoutScrollPreservingOffset();
+        } else {
+            KeepInsideWorkArea();
         }
     }
     if (changed || relayout) {
@@ -1775,12 +1835,25 @@ void LopPanel::ShowState(const LopPanelState& state) {
     }
 }
 
+int LopPanel::WrapWidthFor(wxStaticText* label) const {
+    if (m_wrap <= 0) {
+        return 0;
+    }
+    if (label == m_lop_note && m_danger && m_danger->IsShown()) {
+        const int gap = FromDIP(6);
+        const int btn_w = std::max(m_danger->GetMinSize().GetWidth(), m_danger->GetBestSize().GetWidth());
+        return std::max(FromDIP(60), m_wrap - btn_w - gap);
+    }
+    return m_wrap;
+}
+
 // Touch: status lines wrap to the panel width instead of being cut off.
 void LopPanel::WrapStatus() {
     for (auto& entry : m_raw_text) {
         entry.first->SetLabel(entry.second);
-        if (m_wrap > 0) {
-            entry.first->Wrap(m_wrap);
+        const int wrap_w = WrapWidthFor(entry.first);
+        if (wrap_w > 0) {
+            entry.first->Wrap(wrap_w);
         }
         entry.first->InvalidateBestSize();
         m_wrapped_size[entry.first] = entry.first->IsShown() ? entry.first->GetBestSize() : wxSize(0, 0);
@@ -1881,8 +1954,9 @@ void LopPanel::FitTouchWidths() {
     for (wxButton* button : {m_from_gps, m_set_here}) {
         button->SetMinSize(wxSize(half, button->GetMinSize().GetHeight()));
     }
-    // Use: natural width, the height of Start from GPS (0.3.0).
+    // Use and Danger: natural/reserved width, the height of Start from GPS.
     m_use_current->SetMinSize(wxSize(m_use_current->GetMinSize().GetWidth(), m_from_gps->GetMinSize().GetHeight()));
+    m_danger->SetMinSize(wxSize(m_danger->GetMinSize().GetWidth(), m_from_gps->GetMinSize().GetHeight()));
 }
 
 void LopPanel::RestyleIcons() {
@@ -2032,8 +2106,51 @@ void LopPanel::ScrollPage(int direction) {
 // height; the content scrolls. Desktop: the size of the content.
 void LopPanel::KeepInsideWorkArea() {
     if (!TouchLayout()) {
-        m_scroll->SetMinSize(m_scroll->GetSizer()->GetMinSize());
+        m_scroll->Layout();
+        const wxSize content = m_scroll->GetSizer()->GetMinSize();
+        int index = wxDisplay::GetFromWindow(this);
+        if (index == wxNOT_FOUND || index < 0 || static_cast<unsigned int>(index) >= wxDisplay::GetCount()) {
+            index = 0;
+        }
+        const wxRect area = wxDisplay(index).GetClientArea();
+        const int chrome_w = std::max(FromDIP(16), GetSize().GetWidth() - GetClientSize().GetWidth());
+        const int chrome_h = std::max(FromDIP(48), GetSize().GetHeight() - GetClientSize().GetHeight());
+        const int max_w = area.width > 0 ? std::max(FromDIP(240), area.width - chrome_w - FromDIP(16)) : 0;
+        const int max_h = area.height > 0 ? std::max(FromDIP(160), area.height - chrome_h - FromDIP(16)) : 0;
+        int ux = 0;
+        int uy = 0;
+        m_scroll->GetScrollPixelsPerUnit(&ux, &uy);
+        (void)ux;
+        const int sys_bar = wxSystemSettings::GetMetric(wxSYS_VSCROLL_X, this);
+        const int vscroll_w = sys_bar > 0 ? sys_bar : FromDIP(18);
+        const lop::ScrollBoxSize box = lop::DesktopScrollMinSize(content.GetWidth(), content.GetHeight(), max_w, max_h,
+                                                                 uy > 0 ? uy : 16, vscroll_w);
+        m_scroll->SetMinSize(wxSize(box.width, box.height));
         Fit();
+        LayoutScrollPreservingOffset();
+        // If the OS still displays a vertical scrollbar, widen so client width never crops controls.
+        const int client_w = m_scroll->GetClientSize().GetWidth();
+        if (client_w > 0 && client_w < content.GetWidth()) {
+            const int needed = content.GetWidth() - client_w + FromDIP(2);
+            const int widened = box.width + needed;
+            const int capped = max_w > 0 ? std::min(max_w, widened) : widened;
+            if (capped > box.width) {
+                m_scroll->SetMinSize(wxSize(capped, box.height));
+                Fit();
+                LayoutScrollPreservingOffset();
+            }
+        }
+        if (IsShown() && area.height > 0) {
+            const wxPoint pos = GetPosition();
+            const wxSize sz = GetSize();
+            int ny = pos.y;
+            if (ny + sz.GetHeight() > area.y + area.height) {
+                ny = std::max(area.y, area.y + area.height - sz.GetHeight());
+            }
+            if (ny != pos.y) {
+                Move(pos.x, ny);
+            }
+        }
         return;
     }
     int vx = 0;
