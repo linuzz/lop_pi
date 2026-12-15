@@ -236,3 +236,18 @@ msgstr "Triângulo %s M"
 
 msgid "poor cut"
 msgstr "cruzamento ruim"
+
+msgid "Running fix %s at %s (%s %d min, run %s NM)"
+msgstr "Posição por LDP transportada %s às %s (%s %d min, percurso %s M)"
+
+msgid "Running fix %s at %s (%s %d min, run %s NM) (near danger)"
+msgstr "Posição por LDP transportada %s às %s (%s %d min, percurso %s M) (perto do perigo)"
+
+msgid "Running fix (LOP, %d min):"
+msgstr "Posição por LDP transportada (%d min):"
+
+msgid "Running fix needs speed (STW or GPS SOG)"
+msgstr "A LDP transportada precisa da velocidade (na superfície ou SOG do GPS)"
+
+msgid "Interval > 30 min %s low accuracy"
+msgstr "Intervalo > 30 min %s baixa precisão"
