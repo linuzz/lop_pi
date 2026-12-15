@@ -66,6 +66,7 @@ public:
     void OnLopTime(int index, double time_s) override;
     void OnLopRemove(int index) override;
     void OnFix() override;
+    void OnDangerToggle() override;
     void OnCurrentUsed() override;
     wxBitmap LopIcon(int which, int px) override;
     int ToolIconPx() const override;
@@ -90,6 +91,9 @@ protected:
     // chart centre.
     void UpdateFix();
     lop::LatLon FixReference() const;
+    lop::GroundVector FixGroundVector() const;
+    lop::LatLon EffectiveFixAt() const;
+    void ResetDanger();
     void ClearLops();
     // A permanent OpenCPN mark at the fix, named by its time (HHMM).
     void RecordFixMark();
@@ -130,6 +134,9 @@ protected:
     unsigned m_lop_focus_serial = 0;
     int m_lop_focus_row = -1;
     lop::Fix m_fix;
+    int m_danger_vertex = -1;  // -1 centroid, 0..2 snapped triangle vertex
+    bool m_danger_armed = false;
+    bool m_danger_pressed = false;
     bool m_fix_recorded = false;  // the last mark, so a double tap adds one
     lop::Fix m_recorded_fix;
     // Set/drift revealed by the last new fix (0.3.0): the EP at the fix time
@@ -158,6 +165,7 @@ private:
     void Feed(double now);
     bool DrawBorder(wxDC* dc, PlugIn_ViewPort* viewport, int canvas_index);
     bool LopTap(wxMouseEvent& event);
+    bool DangerTap(wxMouseEvent& event);
     bool DrawLops(wxDC* dc, PlugIn_ViewPort* viewport, int canvas_index);
     wxString BorderLabel() const;
     wxFont LabelFont() const;
