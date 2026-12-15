@@ -6,6 +6,7 @@
 #include <wx/font.h>
 #include <wx/string.h>
 
+#include <array>
 #include <vector>
 
 namespace lop {
@@ -30,6 +31,8 @@ struct LopPx {
 struct LopOverlay {
     std::vector<std::vector<LopPx>> lines;
     std::vector<LopPx> marks;
+    bool has_triangle = false;
+    std::array<LopPx, 3> triangle{};
     bool has_fix = false;
     LopPx fix;
 };

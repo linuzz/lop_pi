@@ -673,6 +673,20 @@ std::vector<LopPx> LopTriangles(const LopOverlay& overlay, double scale) {
             PushRing(out, mark, 0, sizes.mark);
         }
     }
+    if (overlay.has_triangle) {
+        for (int i = 0; i < 3; ++i) {
+            const LopPx& a = overlay.triangle[i];
+            const LopPx& b = overlay.triangle[(i + 1) % 3];
+            if (Usable(a) && Usable(b)) {
+                PushSegment(out, a, b, 1.5 * sizes.half_line);
+            }
+        }
+        for (const LopPx& v : overlay.triangle) {
+            if (Usable(v)) {
+                PushRing(out, v, 0, sizes.dot);
+            }
+        }
+    }
     if (overlay.has_fix && Usable(overlay.fix)) {
         PushRing(out, overlay.fix, sizes.ring_in, sizes.ring_out);
         PushRing(out, overlay.fix, 0, sizes.dot);
@@ -696,12 +710,29 @@ void DrawLopsDC(wxDC& dc, const LopOverlay& overlay, ChartScheme scheme, double 
             }
         }
     }
+    if (overlay.has_triangle) {
+        dc.SetPen(wxPen(colour, std::max(1, static_cast<int>(std::lround(3.0 * sizes.half_line)))));
+        for (int i = 0; i < 3; ++i) {
+            const LopPx& a = overlay.triangle[i];
+            const LopPx& b = overlay.triangle[(i + 1) % 3];
+            if (Usable(a) && Usable(b)) {
+                dc.DrawLine(px(a), px(b));
+            }
+        }
+    }
     if (overlay.has_fix && Usable(overlay.fix)) {
         dc.SetPen(wxPen(colour, std::max(1, static_cast<int>(std::lround(sizes.ring_out - sizes.ring_in)))));
         dc.DrawCircle(px(overlay.fix), static_cast<int>(std::lround((sizes.ring_in + sizes.ring_out) / 2)));
     }
     dc.SetPen(wxPen(colour, 1));
     dc.SetBrush(wxBrush(colour));
+    if (overlay.has_triangle) {
+        for (const LopPx& v : overlay.triangle) {
+            if (Usable(v)) {
+                dc.DrawCircle(px(v), static_cast<int>(std::lround(sizes.dot)));
+            }
+        }
+    }
     for (const LopPx& mark : overlay.marks) {
         if (Usable(mark)) {
             dc.DrawCircle(px(mark), static_cast<int>(std::lround(sizes.mark)));
