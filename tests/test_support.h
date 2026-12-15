@@ -37,3 +37,4 @@ void RunOverrideTests();
 void RunLopTests();
 void RunCurrentFixTests();
 void RunTouchTests();
+void RunRunningFixTests();
