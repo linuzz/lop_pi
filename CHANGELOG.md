@@ -33,8 +33,6 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions:
   sets fix time to the LOP with largest perpendicular shift speed
   (`V |sin(B - C)|` for bearings/transits, `V |cos(B - C)|` for ranges),
   falling back to the latest LOP time when stationary or tied.
-- Note: `po/pt_BR.po` translation strings for the new UI messages are deferred
-  until after device verification in `04_test_audit`.
 
 ## [0.3.5] - 2026-12-11
 

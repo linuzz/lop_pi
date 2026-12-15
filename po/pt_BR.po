@@ -206,3 +206,33 @@ msgstr "Usar"
 
 msgid "Use: put this set and drift in Set and Drift; DR uses them from now on"
 msgstr "Usar: põe esta corrente em Rumo e Vel. da corrente; a estimada a usa a partir de agora"
+
+msgid "Centre"
+msgstr "Centro"
+
+msgid "Danger"
+msgstr "Perigo"
+
+msgid "Danger: tap a danger on the chart to snap the fix to the nearest triangle vertex"
+msgstr "Perigo: toque um perigo na carta para mover a posição para o vértice mais próximo do triângulo"
+
+msgid "Fix %s at %s (near danger)"
+msgstr "Posição %s às %s (perto do perigo)"
+
+msgid "Large triangle %s re-fix (%s NM)"
+msgstr "Triângulo grande %s repetir posição (%s M)"
+
+msgid "Poor cut (%d%s) %s re-fix"
+msgstr "Cruzamento ruim (%d%s) %s repetir posição"
+
+msgid "Tap danger"
+msgstr "Toque perigo"
+
+msgid "Tap the danger on the chart"
+msgstr "Toque o perigo na carta"
+
+msgid "Triangle %s NM"
+msgstr "Triângulo %s M"
+
+msgid "poor cut"
+msgstr "cruzamento ruim"
