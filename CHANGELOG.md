@@ -5,6 +5,28 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions:
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-15
+
+### Added
+
+- **Method 8 (three-LOP fix and triangle of uncertainty):** solves the last
+  three ready LOPs, plots the triangle edges and vertices on DC, OpenGL, and
+  Android OpenGL ES 2 overlays, defaults the fix to the centroid, warns
+  `"Large triangle — re-fix"` above `0.5 NM` (and on sharp cuts `< 30°`),
+  and records all 3 LOPs in the `Fix` mark description.
+- **Near-danger vertex pick:** when a triangle exists, a touch-safe **Danger**
+  button lets the navigator tap a danger on the chart to snap the fix to
+  the closest vertex (and **Centre** returns to the centroid).
+- **Method 9 (three-range fix):** extends two-range circle intersections to
+  three ranges by choosing the minimum-diameter cluster (with EP tie-break),
+  resolving two-circle ambiguity even when EP is closer to the false crossing.
+- **Fastest-changing-LOP fix time:** for simultaneous fixes when `SOG > 0`,
+  sets fix time to the LOP with largest perpendicular shift speed
+  (`V |sin(B - C)|` for bearings/transits, `V |cos(B - C)|` for ranges),
+  falling back to the latest LOP time when stationary or tied.
+- Note: `po/pt_BR.po` translation strings for the new UI messages are deferred
+  until after device verification in `04_test_audit`.
+
 ## [0.3.5] - 2026-12-11
 
 ### Added
