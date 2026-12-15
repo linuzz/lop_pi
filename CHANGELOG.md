@@ -5,6 +5,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions:
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-15
+
+### Fixed
+
+- Desktop (`LopPanel`): resize `m_scroll` on relayout, align scroll height to
+  the scroll unit, clamp to the display work area, and add vertical scrollbar
+  width so controls (`Fix`, `×`, `Danger`, and value/time fields) are not
+  cropped when the scrollbar appears.
+
 ## [0.4.0] - 2026-12-15
 
 ### Added

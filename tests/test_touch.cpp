@@ -217,6 +217,38 @@ void SwipeScrollTracking() {
     CHECK(!lop::EndTouchSwipe(swipe));
 }
 
+void DesktopScrollSizing() {
+    // Content fits on screen: aligns height to scroll_unit without scrollbar width.
+    const lop::ScrollBoxSize fits = lop::DesktopScrollMinSize(320, 610, 1800, 900, 16, 17);
+    CHECK(fits.width == 320);
+    CHECK(fits.height == 624);
+    CHECK(!fits.needs_vscroll);
+
+    // Content taller than max_h: clamps height and reserves vertical scrollbar width.
+    const lop::ScrollBoxSize tall = lop::DesktopScrollMinSize(320, 950, 1800, 900, 16, 17);
+    CHECK(tall.width == 337);
+    CHECK(tall.height == 900);
+    CHECK(tall.needs_vscroll);
+
+    // Borderline case where aligned_h > max_h (898 -> 912 > 900): triggers scrollbar room.
+    const lop::ScrollBoxSize edge = lop::DesktopScrollMinSize(320, 898, 1800, 900, 16, 17);
+    CHECK(edge.width == 337);
+    CHECK(edge.height == 900);
+    CHECK(edge.needs_vscroll);
+
+    // Width never exceeds max_w even with scrollbar added.
+    const lop::ScrollBoxSize capped = lop::DesktopScrollMinSize(320, 600, 330, 500, 16, 17);
+    CHECK(capped.width == 330);
+    CHECK(capped.height == 500);
+    CHECK(capped.needs_vscroll);
+
+    // Zero or non-positive bounds stay safe without divide-by-zero or negatives.
+    const lop::ScrollBoxSize empty = lop::DesktopScrollMinSize(0, 0, 0, 0, 0, -5);
+    CHECK(empty.width == 0);
+    CHECK(empty.height == 0);
+    CHECK(!empty.needs_vscroll);
+}
+
 }  // namespace
 
 void RunTouchTests() {
@@ -226,4 +258,5 @@ void RunTouchTests() {
     ScrollTargets();
     WrapWidthHysteresis();
     SwipeScrollTracking();
+    DesktopScrollSizing();
 }

@@ -1818,9 +1818,10 @@ void LopPanel::ShowState(const LopPanelState& state) {
     text(m_source, state.source_line);
     text(m_heading, state.heading_line);
     if (relayout) {
-        LayoutScrollPreservingOffset();
-        if (!TouchLayout()) {
-            Fit();
+        if (TouchLayout()) {
+            LayoutScrollPreservingOffset();
+        } else {
+            KeepInsideWorkArea();
         }
     }
     if (changed || relayout) {
@@ -2105,8 +2106,51 @@ void LopPanel::ScrollPage(int direction) {
 // height; the content scrolls. Desktop: the size of the content.
 void LopPanel::KeepInsideWorkArea() {
     if (!TouchLayout()) {
-        m_scroll->SetMinSize(m_scroll->GetSizer()->GetMinSize());
+        m_scroll->Layout();
+        const wxSize content = m_scroll->GetSizer()->GetMinSize();
+        int index = wxDisplay::GetFromWindow(this);
+        if (index == wxNOT_FOUND || index < 0 || static_cast<unsigned int>(index) >= wxDisplay::GetCount()) {
+            index = 0;
+        }
+        const wxRect area = wxDisplay(index).GetClientArea();
+        const int chrome_w = std::max(FromDIP(16), GetSize().GetWidth() - GetClientSize().GetWidth());
+        const int chrome_h = std::max(FromDIP(48), GetSize().GetHeight() - GetClientSize().GetHeight());
+        const int max_w = area.width > 0 ? std::max(FromDIP(240), area.width - chrome_w - FromDIP(16)) : 0;
+        const int max_h = area.height > 0 ? std::max(FromDIP(160), area.height - chrome_h - FromDIP(16)) : 0;
+        int ux = 0;
+        int uy = 0;
+        m_scroll->GetScrollPixelsPerUnit(&ux, &uy);
+        (void)ux;
+        const int sys_bar = wxSystemSettings::GetMetric(wxSYS_VSCROLL_X, this);
+        const int vscroll_w = sys_bar > 0 ? sys_bar : FromDIP(18);
+        const lop::ScrollBoxSize box = lop::DesktopScrollMinSize(content.GetWidth(), content.GetHeight(), max_w, max_h,
+                                                                 uy > 0 ? uy : 16, vscroll_w);
+        m_scroll->SetMinSize(wxSize(box.width, box.height));
         Fit();
+        LayoutScrollPreservingOffset();
+        // If the OS still displays a vertical scrollbar, widen so client width never crops controls.
+        const int client_w = m_scroll->GetClientSize().GetWidth();
+        if (client_w > 0 && client_w < content.GetWidth()) {
+            const int needed = content.GetWidth() - client_w + FromDIP(2);
+            const int widened = box.width + needed;
+            const int capped = max_w > 0 ? std::min(max_w, widened) : widened;
+            if (capped > box.width) {
+                m_scroll->SetMinSize(wxSize(capped, box.height));
+                Fit();
+                LayoutScrollPreservingOffset();
+            }
+        }
+        if (IsShown() && area.height > 0) {
+            const wxPoint pos = GetPosition();
+            const wxSize sz = GetSize();
+            int ny = pos.y;
+            if (ny + sz.GetHeight() > area.y + area.height) {
+                ny = std::max(area.y, area.y + area.height - sz.GetHeight());
+            }
+            if (ny != pos.y) {
+                Move(pos.x, ny);
+            }
+        }
         return;
     }
     int vx = 0;

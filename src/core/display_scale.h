@@ -170,4 +170,34 @@ inline int NextWrapWidth(int current_wrap, int available_px, int min_valid_px, i
     return current_wrap;
 }
 
+struct ScrollBoxSize {
+    int width = 0;
+    int height = 0;
+    bool needs_vscroll = false;
+};
+
+// Desktop scrolled-panel minimum size: keeps the full content width visible,
+// aligns height up to a multiple of `scroll_unit` when it fits so wxScrolledWindow
+// does not show a spurious 1-unit scroll bar, and adds `vscroll_w` to width
+// whenever height is clamped to `max_height` (so the scroll bar sits beside
+// controls instead of cropping them).
+inline ScrollBoxSize DesktopScrollMinSize(int content_w, int content_h, int max_w, int max_h, int scroll_unit,
+                                          int vscroll_w) {
+    ScrollBoxSize out;
+    const int cw = std::max(0, content_w);
+    const int ch = std::max(0, content_h);
+    const int unit = std::max(1, scroll_unit);
+    const int bar = std::max(0, vscroll_w);
+    const int aligned_h = ch > 0 ? ((ch + unit - 1) / unit) * unit : 0;
+    const bool clamp_h = max_h > 0 && aligned_h > max_h;
+    out.needs_vscroll = clamp_h;
+    out.height = clamp_h ? max_h : aligned_h;
+    int w = cw + (clamp_h ? bar : 0);
+    if (max_w > 0 && w > max_w) {
+        w = max_w;
+    }
+    out.width = w;
+    return out;
+}
+
 }  // namespace lop
