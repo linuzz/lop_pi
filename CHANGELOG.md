@@ -5,6 +5,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions:
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-15
+
+### Changed
+
+- **Running fix:** the panel also shows the ship's run used for the fix
+  (`Δt 12 min, run 0.20 NM`), so a run that is too short is easy to see.
+
+### Fixed
+
+- **Running fix mark:** its description was saved empty on Windows, because of
+  the `Δ` character. It now reads `Running fix (LOP, 18 min): ...`.
+
 ## [0.5.1] - 2026-12-15
 
 ### Fixed

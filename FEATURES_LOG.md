@@ -29,6 +29,7 @@ Changes authorized by Linus:
 - 2026-12-15, 0.4.1 (issue #10): `lop_pi::GetPlugInVersionPatch` bumped from `0` to `1` for the desktop scrollbar cropping fix. His words: "yes", answering the `0.4.1` plan and core-function authorization prompt (cycle 004, `04_test_audit`).
 - 2026-12-15, 0.5.0 (issue #12): `lop_pi::GetPlugInVersionMinor` bumped from `4` to `5` and `lop_pi::GetPlugInVersionPatch` from `1` to `0` for running fixes (methods 10–11). Linus's words: "Yes, authorize all", answering "Do you authorize these changes to `lop_pi::DrawLops`, `lop_pi::RecordFixMark`, `lop_pi::GetPlugInVersionMinor` and `lop_pi::GetPlugInVersionPatch`: all of them, or all except the version bump?" (cycle 006, 03).
 - 2026-12-15, 0.5.1 (issue #12): `lop_pi::GetPlugInVersionPatch` bumped from `0` to `1` for the late-speed running fix. Linus's words: "authorize both suggestions", answering "Do you authorize the D1 fix in `lop::TransferLops` and the 0.5.1 bump in `lop_pi::GetPlugInVersionPatch` (yes to both, or no and keep 0.5.0)?" (cycle 006, `04_test_audit`).
+- 2026-12-15, 0.5.2 (issue #12): `lop_pi::GetPlugInVersionPatch` bumped from `1` to `2` for the run display and the mark description fix. Linus's words: "Yes, authorize all", answering "Do you authorize changes to `lop::TransferLops` (give the run to the panel), `lop_pi::RecordFixMark` (mark text without `Δ`) and `lop_pi::GetPlugInVersionPatch` (0.5.2): yes to all, or only the mark fix with its version bump?" (cycle 006, `04_test_audit`).
 
 <a id="v010-estimada"></a>
 ## 0.1.0 — dead reckoning (in force)
@@ -118,6 +119,7 @@ Changes:
 - 2026-12-09, 0.3.0 (issue #5): `lop_pi::OnFix` records the DR start the current belongs to (`m_current_start_serial`) and calls `OnStateChanged` on both paths; the current row hides once DR starts again (GPS, chart, typed). His words: "yes", answering "Do you authorize this `OnFix` change?" (cycle 003, 03).
 - 2026-12-15, 0.4.0 (issue #10): `lop_pi::OnFix` passes `EffectiveFixAt()` to `StartAtFix`; `lop_pi::RecordFixMark` places the circle mark at `EffectiveFixAt()` and lists all 2–3 contributing LOPs (`first`, `second`, `third`) in `m_MarkDescription`. His words: "I approve the plan and authorize the core-function changes" (cycle 004, 03).
 - 2026-12-15, 0.5.0 (issue #12): for a running fix, `lop_pi::RecordFixMark` starts the mark description with `Running fix (LOP, Δt NN min):` in place of `Manual fix (LOP):`; mark name, icon and position rules unchanged. Linus's words: "Yes, authorize all", answering the 4-item core authorization logged under `v010-plugin` (cycle 006, 03).
+- 2026-12-15, 0.5.2 (issue #12): `lop_pi::RecordFixMark` writes `Running fix (LOP, NN min):` without `Δt`, because OpenCPN on Windows saved the text empty. Linus's words: "Yes, authorize all", answering "Do you authorize changes to `lop::TransferLops` (give the run to the panel), `lop_pi::RecordFixMark` (mark text without `Δ`) and `lop_pi::GetPlugInVersionPatch` (0.5.2): yes to all, or only the mark fix with its version bump?" (cycle 006, `04_test_audit`).
 
 <a id="v022-blocos"></a>
 ## 0.2.2 — LOP buttons as NavTools tiles (in force)
@@ -169,7 +171,7 @@ Request (2026-12-15, issue #12): cycle `006` implementing Methods 10–11 from `
 
 - **Transfer (Miguens Vol. I PDF pp. 174–178):** when the last 2–3 ready LOPs are `>= 2 min` apart, or two bearings to the same object (within `0.05 NM`) have different times, each earlier LOP moves along the ship's run to the latest LOP time, which is the fix time. Bearings, transits and ranges; triangle of uncertainty and **Danger** as in 0.4.0.
 - **Ship's run:** the DR legs of the last 6 h, across heading, speed, set and drift changes, with `lop::DeadReckoner` untouched. For time without DR, the ground vector in force now (`lop_pi::FixGroundVector`).
-- **Display:** original LOPs solid, transferred LOPs dashed in the same colour (DC, OpenGL, GLES2); `Δt` in the panel and in the mark description.
+- **Display:** original LOPs solid, transferred LOPs dashed in the same colour (DC, OpenGL, GLES2); `Δt` and the run in the panel, the interval in the mark description.
 - **Warnings:** above 30 min, `Interval > 30 min — low accuracy`, without blocking **Fix**; with no known run, `Running fix needs speed (STW or GPS SOG)` and no fix.
 
 Where: `lop::MotionLog`, `lop::TransferLops` (`src/core/running_fix.cpp`); `lop::DashPolyline` (`src/core/dash_line.cpp`); `lop_pi::RecordMotion`, `lop_pi::UpdateFix` (`src/lop_pi.cpp`).
@@ -177,3 +179,4 @@ Where: `lop::MotionLog`, `lop::TransferLops` (`src/core/running_fix.cpp`); `lop:
 Changes authorized by Linus:
 
 - 2026-12-15, 0.5.1 (issue #12): when the recorded run over the interval is zero (DR on with no speed), `lop::TransferLops` uses the motion in force now for the whole interval, so a speed typed after the LOPs gives the fix; a recorded run is used as before. Linus's words: "authorize both suggestions", answering "Do you authorize the D1 fix in `lop::TransferLops` and the 0.5.1 bump in `lop_pi::GetPlugInVersionPatch` (yes to both, or no and keep 0.5.0)?" (cycle 006, `04_test_audit`).
+- 2026-12-15, 0.5.2 (issue #12): `lop::TransferLops` also returns the ship's run over the interval (`run_nm`), which the panel shows; the transfer is unchanged. Linus's words: "Yes, authorize all", answering "Do you authorize changes to `lop::TransferLops` (give the run to the panel), `lop_pi::RecordFixMark` (mark text without `Δ`) and `lop_pi::GetPlugInVersionPatch` (0.5.2): yes to all, or only the mark fix with its version bump?" (cycle 006, `04_test_audit`).

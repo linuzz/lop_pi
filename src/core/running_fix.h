@@ -60,6 +60,7 @@ struct LopTransfer {
     double time_s = 0;           // latest time of the used LOPs
     double interval_s = 0;       // latest minus earliest time of the used LOPs
     bool long_interval = false;  // interval_s > kLongRunS
+    double run_nm = 0;           // ship's run over the interval; 0 unless Ok
     std::vector<Lop> lops;       // copy of the input; moved LOPs are at time_s
     std::vector<int> moved;      // indices in `lops` of the moved LOPs
 };

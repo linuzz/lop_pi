@@ -103,7 +103,9 @@ The **B**, **R**, **T** and **Fix** tiles sit under **Start from GPS** and
   LOPs used are 2 min or more apart, or when two bearings to the same object
   (within 0.05 NM) have different times, the plugin moves each earlier LOP
   along the ship's run to the time of the latest one, then crosses them.
-  - The line under the tiles reads `Running fix ... at 14:32 (Δt 18 min)`.
+  - The line under the tiles reads `Running fix ... at 14:32 (Δt 18 min, run
+    3.00 NM)`. `run` is the distance that the ship made between the LOPs; check
+    it when the speed changed or was typed late.
     The fix time is the latest LOP time.
   - The chart keeps the original LOPs as solid lines and adds each
     transferred LOP as a dashed line in the same colour.
@@ -124,7 +126,7 @@ The **B**, **R**, **T** and **Fix** tiles sit under **Start from GPS** and
   is the fastest-changing LOP (`V |sin(B - C)|` for bearings/transits,
   `V |cos(B - C)|` for ranges; Miguens Vol. I pp. 143–144); otherwise, the
   latest LOP time. A running fix always takes the latest LOP time, and its
-  description starts with `Running fix (LOP, Δt 18 min)`.
+  description starts with `Running fix (LOP, 18 min)`.
   With **Override GPS** checked, own ship also goes to the
   fix (or snapped near-danger vertex) and DR runs on from it; with it off,
   own ship stays on the GPS. Marks are edited or deleted in the Route & Mark

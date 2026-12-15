@@ -145,11 +145,13 @@ LopTransfer TransferLops(const std::vector<Lop>& lops, const MotionLog& log, Gro
     // force now stands for the whole interval.
     const MotionLog none;
     const MotionLog& run = log.DistanceRun(earliest, latest, fallback) < kMinRunNm ? none : log;
-    if (run.DistanceRun(earliest, latest, fallback) < kMinRunNm) {
+    const double run_nm = run.DistanceRun(earliest, latest, fallback);
+    if (run_nm < kMinRunNm) {
         out.status = TransferStatus::NoMotion;
         return out;
     }
     out.status = TransferStatus::Ok;
+    out.run_nm = run_nm;
     for (const std::size_t i : used) {
         Lop& line = out.lops[i];
         if (line.time_s >= latest) {

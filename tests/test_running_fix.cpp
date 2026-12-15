@@ -144,6 +144,7 @@ void SameObject() {
     CheckFixAt(t, s2, 1800);
     CHECK_NEAR(t.interval_s, 1800, 1e-9);
     CHECK(!t.long_interval);
+    CHECK_NEAR(t.run_nm, 5, 1e-9);
     CHECK(t.moved == std::vector<int>{0});
 
     // T8: the same with a current (Fig. 6.5).
@@ -262,6 +263,7 @@ void Warnings() {
     const lop::LopTransfer still = after(600, {});
     CHECK(still.status == lop::TransferStatus::NoMotion);
     CHECK(still.moved.empty());
+    CHECK_NEAR(still.run_nm, 0, 1e-9);
     CHECK_NEAR(Miles(still.lops[0].object, a), 0, 1e-9);
     CHECK_NEAR(still.lops[0].time_s, 0, 1e-9);
 
@@ -279,6 +281,16 @@ void Warnings() {
     ran.Record(0, {0, 10}, true);
     ran.Record(2000, {90, 20}, true);
     CheckFixAt(lop::TransferLops(two, ran, {90, 20}), s2, 1800);
+
+    // T19: the ship ran for only a part of the interval, then stopped: the
+    // run reported is the recorded one.
+    lop::MotionLog part;
+    part.Record(0, {}, true);
+    part.Record(1500, {0, 12}, true);
+    part.Record(1620, {}, true);
+    const lop::LopTransfer little = lop::TransferLops(two, part, {});
+    CHECK(little.status == lop::TransferStatus::Ok);
+    CHECK_NEAR(little.run_nm, 0.4, 1e-9);
 }
 
 double DashLength(const std::array<lop::DashPt, 2>& dash) {

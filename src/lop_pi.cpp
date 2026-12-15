@@ -189,7 +189,7 @@ int lop_pi::GetAPIVersionMajor() { return 1; }
 int lop_pi::GetAPIVersionMinor() { return 18; }
 int lop_pi::GetPlugInVersionMajor() { return 0; }
 int lop_pi::GetPlugInVersionMinor() { return 5; }
-int lop_pi::GetPlugInVersionPatch() { return 1; }
+int lop_pi::GetPlugInVersionPatch() { return 2; }
 int lop_pi::GetPlugInVersionPost() { return 0; }
 const char* lop_pi::GetPlugInVersionPre() { return ""; }
 const char* lop_pi::GetPlugInVersionBuild() { return ""; }
@@ -1092,7 +1092,9 @@ void lop_pi::RecordFixMark() {
     PlugIn_Waypoint_Ex waypoint(at.lat, at.lon, wxString("circle"), name, GetNewGUID(), 1e9, true);
     wxString description = _("Manual fix (LOP):");
     if (m_transfer.status == lop::TransferStatus::Ok) {
-        description = wxString::Format(_("Running fix (LOP, %s %d min):"), wxString::FromUTF8("\xCE\x94t"),
+        // No delta sign: OpenCPN on Windows saves the text in the ANSI code
+        // page and stores it empty if one character does not fit.
+        description = wxString::Format(_("Running fix (LOP, %d min):"),
                                        static_cast<int>(std::lround(m_transfer.interval_s / 60.0)));
     }
     for (const int index : {m_fix.first, m_fix.second, m_fix.third}) {
@@ -1228,11 +1230,13 @@ LopPanelState lop_pi::PanelState() const {
                 if (m_transfer.status == lop::TransferStatus::Ok) {
                     const wxString delta = wxString::FromUTF8("\xCE\x94t");
                     const int minutes = static_cast<int>(std::lround(m_transfer.interval_s / 60.0));
+                    const wxString run = wxString::FromCDouble(m_transfer.run_nm, 2);
                     state.lop_line =
                         near_danger
-                            ? wxString::Format(_("Running fix %s at %s (%s %d min) (near danger)"), at, time, delta,
-                                               minutes)
-                            : wxString::Format(_("Running fix %s at %s (%s %d min)"), at, time, delta, minutes);
+                            ? wxString::Format(_("Running fix %s at %s (%s %d min, run %s NM) (near danger)"), at, time,
+                                               delta, minutes, run)
+                            : wxString::Format(_("Running fix %s at %s (%s %d min, run %s NM)"), at, time, delta, minutes,
+                                               run);
                 } else {
                     state.lop_line = near_danger ? wxString::Format(_("Fix %s at %s (near danger)"), at, time)
                                                  : wxString::Format(_("Fix %s at %s"), at, time);
