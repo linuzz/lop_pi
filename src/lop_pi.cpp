@@ -26,7 +26,10 @@
 class FeedTimer : public wxTimer {
 public:
     explicit FeedTimer(lop_pi* owner) : m_owner(owner) {}
-    void Notify() override { m_owner->OnTick(); }
+    void Notify() override {
+        m_owner->OnTick();
+        m_owner->RecordMotion();
+    }
 
 private:
     lop_pi* m_owner;
@@ -570,7 +573,18 @@ void lop_pi::OnTypedPosition(double lat, double lon) { StartAt({lat, lon}, Start
 
 void lop_pi::OnHeadingFromSensor(bool sensor) {
     m_hdg_sensor_wanted = sensor;
+    OnMotionChanged();
     OnStateChanged();
+}
+
+void lop_pi::RecordMotion() { m_motion_log.Record(NowSeconds(), FixGroundVector(), m_dr.started()); }
+
+void lop_pi::OnMotionChanged() {
+    RecordMotion();
+    if (!m_lops.empty()) {
+        UpdateFix();
+        RefreshCanvases();
+    }
 }
 
 // A new value starts a new DR leg from where the ship is now: the old
@@ -579,24 +593,28 @@ void lop_pi::OnHeadingFromSensor(bool sensor) {
 void lop_pi::OnTypedHeading(double degrees) {
     OnTick();
     m_typed.hdg_deg = degrees;
+    OnMotionChanged();
     OnStateChanged();
 }
 
 void lop_pi::OnStw(double knots) {
     OnTick();
     m_typed.stw_kn = knots;
+    OnMotionChanged();
     OnStateChanged();
 }
 
 void lop_pi::OnSet(double degrees) {
     OnTick();
     m_typed.set_deg = degrees;
+    OnMotionChanged();
     OnStateChanged();
 }
 
 void lop_pi::OnDrift(double knots) {
     OnTick();
     m_typed.drift_kn = knots;
+    OnMotionChanged();
     OnStateChanged();
 }
 
@@ -802,7 +820,14 @@ void lop_pi::ResetDanger() {
 }
 
 void lop_pi::UpdateFix() {
-    m_fix = lop::FixFromLops(m_lops, FixReference(), FixGroundVector());
+    const lop::GroundVector ground = FixGroundVector();
+    m_transfer = lop::TransferLops(m_lops, m_motion_log, ground);
+    if (m_transfer.status == lop::TransferStatus::NoMotion) {
+        m_fix = lop::Fix();  // a running fix without the ship's run is no fix
+    } else {
+        m_fix = lop::FixFromLops(m_transfer.status == lop::TransferStatus::Ok ? m_transfer.lops : m_lops,
+                                 FixReference(), ground);
+    }
     if (m_fix.status != lop::FixStatus::Ok || !m_fix.has_triangle) {
         ResetDanger();
     }
@@ -888,6 +913,7 @@ void lop_pi::OnLopTime(int index, double time_s) {
     m_lops[index].time_s = time_s;
     ResetDanger();
     UpdateFix();
+    RefreshCanvases();
     OnStateChanged();
 }
 
@@ -1167,6 +1193,8 @@ LopPanelState lop_pi::PanelState() const {
         } else {
             state.lop_line = _("Tap the second mark on the chart");
         }
+    } else if (m_transfer.status == lop::TransferStatus::NoMotion) {
+        state.lop_line = _("Running fix needs speed (STW or GPS SOG)");
     } else if (!m_lops.empty()) {
         switch (m_fix.status) {
             case lop::FixStatus::Ok: {
@@ -1174,9 +1202,19 @@ LopPanelState lop_pi::PanelState() const {
                 const wxString at = wxString::FromUTF8(lop::FormatLatitude(fix_at.lat).c_str()) + "  " +
                                     wxString::FromUTF8(lop::FormatLongitude(fix_at.lon).c_str());
                 const wxString time = wxDateTime(static_cast<time_t>(m_fix.time_s)).Format("%H:%M");
-                state.lop_line = (m_fix.has_triangle && m_danger_vertex >= 0)
-                                     ? wxString::Format(_("Fix %s at %s (near danger)"), at, time)
-                                     : wxString::Format(_("Fix %s at %s"), at, time);
+                const bool near_danger = m_fix.has_triangle && m_danger_vertex >= 0;
+                if (m_transfer.status == lop::TransferStatus::Ok) {
+                    const wxString delta = wxString::FromUTF8("\xCE\x94t");
+                    const int minutes = static_cast<int>(std::lround(m_transfer.interval_s / 60.0));
+                    state.lop_line =
+                        near_danger
+                            ? wxString::Format(_("Running fix %s at %s (%s %d min) (near danger)"), at, time, delta,
+                                               minutes)
+                            : wxString::Format(_("Running fix %s at %s (%s %d min)"), at, time, delta, minutes);
+                } else {
+                    state.lop_line = near_danger ? wxString::Format(_("Fix %s at %s (near danger)"), at, time)
+                                                 : wxString::Format(_("Fix %s at %s"), at, time);
+                }
                 break;
             }
             case lop::FixStatus::Parallel:
@@ -1213,6 +1251,13 @@ LopPanelState lop_pi::PanelState() const {
             } else {
                 state.lop_note += " " + dot + " " + _("poor cut");
             }
+        }
+        // Miguens Vol. I PDF pp. 174-175, printed pp. 172-173.
+        if (m_transfer.long_interval) {
+            if (!state.lop_note.empty()) {
+                state.lop_note += " " + dot + " ";
+            }
+            state.lop_note += wxString::Format(_("Interval > 30 min %s low accuracy"), em_dash);
         }
     }
     // GPS check: hidden when the GPS is lost or Override is on.

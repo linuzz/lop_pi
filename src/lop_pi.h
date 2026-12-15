@@ -7,6 +7,7 @@
 #include "ocpn_headers.h"
 #include "override_border.h"
 #include "priority_override.h"
+#include "running_fix.h"
 
 #include <map>
 #include <memory>
@@ -73,6 +74,9 @@ public:
 
     // Called once a second by the feed timer.
     void OnTick();
+    // The ship's motion now, into the DR-leg history for running fixes:
+    // called by the feed timer after OnTick.
+    void RecordMotion();
 
 protected:
     enum class StartSource { None, Gps, Chart, Typed, Fix };
@@ -87,8 +91,11 @@ protected:
     // Own ship to a fix: DR starts at the fix time, so the run since then is
     // caught up on the next tick (StartAt uses the time now).
     void StartAtFix(lop::LatLon where, double time_s);
+    // A new heading, speed or current: starts a new leg in the history and
+    // redoes the fix, as a running fix depends on the run.
+    void OnMotionChanged();
     // Fix from the LOPs, nearest the DR position, else the GPS, else the
-    // chart centre.
+    // chart centre. Earlier LOPs of a running fix are transferred first.
     void UpdateFix();
     lop::LatLon FixReference() const;
     lop::GroundVector FixGroundVector() const;
@@ -133,6 +140,8 @@ protected:
     unsigned m_lop_serial = 0;  // rows added or removed
     unsigned m_lop_focus_serial = 0;
     int m_lop_focus_row = -1;
+    lop::MotionLog m_motion_log;  // DR legs, for running fixes
+    lop::LopTransfer m_transfer;  // the LOPs m_fix was solved from
     lop::Fix m_fix;
     int m_danger_vertex = -1;  // -1 centroid, 0..2 snapped triangle vertex
     bool m_danger_armed = false;
