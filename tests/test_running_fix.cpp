@@ -264,6 +264,21 @@ void Warnings() {
     CHECK(still.moved.empty());
     CHECK_NEAR(Miles(still.lops[0].object, a), 0, 1e-9);
     CHECK_NEAR(still.lops[0].time_s, 0, 1e-9);
+
+    // T18: DR ran with no speed. Still no run; then a speed typed after the
+    // LOPs stands for the whole interval.
+    lop::MotionLog stopped;
+    stopped.Record(0, {}, true);
+    const lop::LatLon s2 = From(kShip, 0, 5);
+    const std::vector<lop::Lop> two{Sight(kShip, a, 0), Sight(s2, From(s2, 320, 4), 1800)};
+    CHECK(lop::TransferLops(two, stopped, {}).status == lop::TransferStatus::NoMotion);
+    stopped.Record(2000, {0, 10}, true);
+    CheckFixAt(lop::TransferLops(two, stopped, {0, 10}), s2, 1800);
+    // A recorded run is kept, whatever the motion now.
+    lop::MotionLog ran;
+    ran.Record(0, {0, 10}, true);
+    ran.Record(2000, {90, 20}, true);
+    CheckFixAt(lop::TransferLops(two, ran, {90, 20}), s2, 1800);
 }
 
 double DashLength(const std::array<lop::DashPt, 2>& dash) {

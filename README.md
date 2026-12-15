@@ -114,7 +114,8 @@ The **B**, **R**, **T** and **Fix** tiles sit under **Start from GPS** and
     The history starts again when OpenCPN restarts.
   - `Interval > 30 min — low accuracy` is a warning only; **Fix** still works.
   - `Running fix needs speed (STW or GPS SOG)` means that the plugin knows no
-    run for the ship. Type the speed to get the fix.
+    run for the ship. Type the speed to get the fix; the plugin then uses that
+    motion for the whole interval between the LOPs.
 - Each LOP row shows its time, `⏱ hh:mm` from the PC clock; tap it and type
   `hh:mm` to change it. **×** removes the LOP.
 - **Fix** (`⌖`): records the fix as a chart mark, OpenCPN's **circle** mark, named

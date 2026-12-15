@@ -28,6 +28,7 @@ Changes authorized by Linus:
 - 2026-12-15, 0.4.0 (issue #10): `lop_pi::GetPlugInVersionMinor` bumped from `3` to `4` and `lop_pi::GetPlugInVersionPatch` from `5` to `0` for cycle `004A` (Methods 8–9 and fastest-changing-LOP fix time). His words: "I approve the plan and authorize the core-function changes" (cycle 004, 03).
 - 2026-12-15, 0.4.1 (issue #10): `lop_pi::GetPlugInVersionPatch` bumped from `0` to `1` for the desktop scrollbar cropping fix. His words: "yes", answering the `0.4.1` plan and core-function authorization prompt (cycle 004, `04_test_audit`).
 - 2026-12-15, 0.5.0 (issue #12): `lop_pi::GetPlugInVersionMinor` bumped from `4` to `5` and `lop_pi::GetPlugInVersionPatch` from `1` to `0` for running fixes (methods 10–11). Linus's words: "Yes, authorize all", answering "Do you authorize these changes to `lop_pi::DrawLops`, `lop_pi::RecordFixMark`, `lop_pi::GetPlugInVersionMinor` and `lop_pi::GetPlugInVersionPatch`: all of them, or all except the version bump?" (cycle 006, 03).
+- 2026-12-15, 0.5.1 (issue #12): `lop_pi::GetPlugInVersionPatch` bumped from `0` to `1` for the late-speed running fix. Linus's words: "authorize both suggestions", answering "Do you authorize the D1 fix in `lop::TransferLops` and the 0.5.1 bump in `lop_pi::GetPlugInVersionPatch` (yes to both, or no and keep 0.5.0)?" (cycle 006, `04_test_audit`).
 
 <a id="v010-estimada"></a>
 ## 0.1.0 — dead reckoning (in force)
@@ -172,3 +173,7 @@ Request (2026-12-15, issue #12): cycle `006` implementing Methods 10–11 from `
 - **Warnings:** above 30 min, `Interval > 30 min — low accuracy`, without blocking **Fix**; with no known run, `Running fix needs speed (STW or GPS SOG)` and no fix.
 
 Where: `lop::MotionLog`, `lop::TransferLops` (`src/core/running_fix.cpp`); `lop::DashPolyline` (`src/core/dash_line.cpp`); `lop_pi::RecordMotion`, `lop_pi::UpdateFix` (`src/lop_pi.cpp`).
+
+Changes authorized by Linus:
+
+- 2026-12-15, 0.5.1 (issue #12): when the recorded run over the interval is zero (DR on with no speed), `lop::TransferLops` uses the motion in force now for the whole interval, so a speed typed after the LOPs gives the fix; a recorded run is used as before. Linus's words: "authorize both suggestions", answering "Do you authorize the D1 fix in `lop::TransferLops` and the 0.5.1 bump in `lop_pi::GetPlugInVersionPatch` (yes to both, or no and keep 0.5.0)?" (cycle 006, `04_test_audit`).

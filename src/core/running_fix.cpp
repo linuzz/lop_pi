@@ -141,7 +141,11 @@ LopTransfer TransferLops(const std::vector<Lop>& lops, const MotionLog& log, Gro
     if (!running) {
         return out;
     }
-    if (log.DistanceRun(earliest, latest, fallback) < kMinRunNm) {
+    // DR ran with no speed typed: the history holds no run, so the motion in
+    // force now stands for the whole interval.
+    const MotionLog none;
+    const MotionLog& run = log.DistanceRun(earliest, latest, fallback) < kMinRunNm ? none : log;
+    if (run.DistanceRun(earliest, latest, fallback) < kMinRunNm) {
         out.status = TransferStatus::NoMotion;
         return out;
     }
@@ -151,9 +155,9 @@ LopTransfer TransferLops(const std::vector<Lop>& lops, const MotionLog& log, Gro
         if (line.time_s >= latest) {
             continue;
         }
-        line.object = log.Advance(line.object, line.time_s, latest, fallback);
+        line.object = run.Advance(line.object, line.time_s, latest, fallback);
         if (line.has_object2) {
-            line.object2 = log.Advance(line.object2, line.time_s, latest, fallback);
+            line.object2 = run.Advance(line.object2, line.time_s, latest, fallback);
         }
         line.time_s = latest;
         out.moved.push_back(static_cast<int>(i));

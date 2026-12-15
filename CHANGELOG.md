@@ -5,6 +5,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions:
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-15
+
+### Fixed
+
+- **Running fix:** with DR on and no speed, a speed typed after the LOPs now
+  gives the fix. The plugin uses it for the whole interval between the LOPs.
+
 ## [0.5.0] - 2026-12-15
 
 ### Added

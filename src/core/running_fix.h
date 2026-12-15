@@ -68,6 +68,7 @@ struct LopTransfer {
 // running fix, moves each earlier one by the ship's run up to the latest
 // time (PDF p. 174, printed p. 172, Figs. 6.1-6.2): its reference points
 // move, its bearing or range stays. FixFromLops on `lops` then gives the fix.
+// When `log` holds no run for the interval, `fallback` is used for all of it.
 LopTransfer TransferLops(const std::vector<Lop>& lops, const MotionLog& log, GroundVector fallback);
 
 }  // namespace lop
